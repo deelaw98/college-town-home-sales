@@ -81,13 +81,40 @@ def q1(con):
 
 def q2(con):
     """Mean and median sale price per city (all rows), the gap
-    (mean - median) / median, and the largest gap."""
+    (mean - median) / median, and the largest gap. "cause" explains the
+    largest gap: what its single highest sale and its sales over $5,000,000
+    do to the mean, and whether it would still be largest without its top sale."""
     prices = grouped(con, CITY, "sale_price")
     means = dict(con.execute(f"SELECT {CITY}, AVG(sale_price) FROM home_sales GROUP BY 1"))
     medians = {c: median(v) for c, v in prices.items()}
     gaps = {c: (means[c] - medians[c]) / medians[c] for c in medians}
-    return {"mean_price": means, "median_price": medians, "gap": gaps,
-            "count": {c: len(v) for c, v in prices.items()}, "largest_gap": ties(gaps)}
+    largest = ties(gaps)
+    out = {"mean_price": means, "median_price": medians, "gap": gaps,
+           "count": {c: len(v) for c, v in prices.items()}, "largest_gap": largest}
+    if largest:
+        c = largest[0]
+        total, top, n = con.execute(
+            f"SELECT SUM(sale_price), MAX(sale_price), COUNT(*) FROM home_sales WHERE {CITY} = ?", (c,)).fetchone()
+        rest = sorted(prices[c])[:-1]  # every sale but the single highest
+        over = [p for (p,) in con.execute(
+            f"SELECT sale_price FROM home_sales WHERE {CITY} = ? AND sale_price > {PRICE_MAX} "
+            f"ORDER BY sale_price DESC", (c,))]
+        kept = [p for (p,) in con.execute(
+            f"SELECT sale_price FROM home_sales WHERE {CITY} = ? AND sale_price <= {PRICE_MAX}", (c,))]
+        mean_wo_top = (total - top) / (n - 1)
+        gap_wo_top = (mean_wo_top - median(rest)) / median(rest)
+        others = {k: g for k, g in gaps.items() if k != c}
+        out["cause"] = {
+            "city": c, "top_price": top, "top_share_of_total": top / total,
+            "is_dataset_max": top == con.execute("SELECT MAX(sale_price) FROM home_sales").fetchone()[0],
+            "mean_without_top": mean_wo_top, "median_without_top": median(rest),
+            "gap_without_top": gap_wo_top, "mean_raised_by_top": means[c] - mean_wo_top,
+            "over_scope_prices": over,
+            "mean_without_over_scope": sum(kept) / len(kept),
+            "gap_without_over_scope": (sum(kept) / len(kept) - median(kept)) / median(kept),
+            "largest_without_top": ties(dict(others, **{c: gap_wo_top})),
+        }
+    return out
 
 
 def q3(con):
@@ -228,12 +255,91 @@ EXAMPLES = {
 }
 
 
+# ---------- Explore section: filtered key numbers ----------
+
+def explore(con, area=None, year=None, beds=None, price_min=None, price_max=None,
+            miles_min=None, miles_max=None, garage="any", basement="any", fireplace="any"):
+    """Key numbers and the per-city table for the Explore filters.
+    The price scope always applies. area is "u:<campus area>" or "c:<City, ST>".
+    beds is an exact number or "6+". Garage uses garage_spaces (yes = 1 or
+    more, no = 0, unknown = blank); basement and fireplace use their 0/1
+    columns (unknown = blank). Every limit includes its end value."""
+    lo = max(PRICE_MIN, price_min if price_min is not None else PRICE_MIN)
+    hi = min(PRICE_MAX, price_max if price_max is not None else PRICE_MAX)
+    where, params = [f"sale_price BETWEEN ? AND ?"], [lo, hi]
+    if area:
+        kind, name = area.split(":", 1)
+        where.append("university = ?" if kind == "u" else f"{CITY} = ?")
+        params.append(name)
+    if year:
+        where.append("substr(sale_date, 1, 4) = ?")
+        params.append(str(year))
+    if beds is not None:
+        if beds == "6+":
+            where.append("beds >= 6")
+        else:
+            where.append("beds = ?")
+            params.append(int(beds))
+    if miles_min is not None:
+        where.append("miles_to_campus >= ?")
+        params.append(miles_min)
+    if miles_max is not None:
+        where.append("miles_to_campus <= ?")
+        params.append(miles_max)
+    feature_sql = {"garage": ("garage_spaces >= 1", "garage_spaces = 0", "garage_spaces IS NULL"),
+                   "basement": ("has_basement = 1", "has_basement = 0", "has_basement IS NULL"),
+                   "fireplace": ("has_fireplace = 1", "has_fireplace = 0", "has_fireplace IS NULL")}
+    for name, value in (("garage", garage), ("basement", basement), ("fireplace", fireplace)):
+        if value != "any":
+            where.append(feature_sql[name][("yes", "no", "unknown").index(value)])
+    rows = con.execute(
+        f"SELECT {CITY}, sale_price, miles_to_campus, "
+        f"CASE WHEN list_date IS NOT NULL AND contract_date IS NOT NULL THEN {DOM} END "
+        f"FROM home_sales WHERE {' AND '.join(where)}", params).fetchall()
+
+    def summary(rs):
+        dom = [r[3] for r in rs if r[3] is not None]
+        return {"sales": len(rs),
+                "median_price": median([r[1] for r in rs]) if rs else None,
+                "median_dom": median(dom) if dom else None, "dom_count": len(dom),
+                "median_miles": median([r[2] for r in rs]) if rs else None}
+
+    by_city = {}
+    for r in rows:
+        by_city.setdefault(r[0], []).append(r)
+    out = summary(rows)
+    out["per_city"] = {c: summary(v) for c, v in sorted(by_city.items())}
+    return out
+
+
+def city_locations(con):
+    """Median latitude and longitude of each city's sales (all rows): where
+    the map puts each city's marker."""
+    lat = grouped(con, CITY, "latitude")
+    lon = grouped(con, CITY, "longitude")
+    return {c: [median(lat[c]), median(lon[c])] for c in lat}
+
+
+# Example Explore filters, checked by check_dashboard.py and the browser test.
+EXPLORE_EXAMPLES = [
+    {},
+    {"area": "u:University of Michigan", "year": 2025, "beds": 3},
+    {"area": "c:Champaign, IL", "basement": "unknown"},
+    {"price_min": 200_000, "price_max": 400_000, "miles_min": 1, "miles_max": 3, "garage": "yes"},
+    {"area": "u:University of Georgia", "fireplace": "no", "beds": "6+", "price_max": 99_000_000},
+    {"garage": "unknown", "basement": "no", "fireplace": "unknown", "year": 2024},
+    {"area": "c:Davis, CA", "price_min": 6_000_000},
+]
+
+
 def all_answers(con):
     out = {"q1": q1(con), "q2": q2(con), "q3": q3(con), "q4": q4(con),
            "q5": q5(con), "q6": q6(con)}
     fns = {"q7": q7, "q8": q8, "q9": q9, "q10": q10}
     for q, settings in EXAMPLES.items():
         out[q] = [fns[q](con, **s) for s in settings]
+    out["explore"] = [explore(con, **f) for f in EXPLORE_EXAMPLES]
+    out["city_locations"] = city_locations(con)
     return out
 
 
@@ -255,6 +361,16 @@ def print_answers(a):
               f"median {money(a['q2']['median_price'][c]):>11}  gap {g * 100:6.1f}%")
     print("    Largest gap:", ", ".join(a["q2"]["largest_gap"]))
 
+    cz = a["q2"]["cause"]
+    print(f"    Cause for {cz['city']}: its highest sale, {money(cz['top_price'])}"
+          f"{' (the highest in the dataset)' if cz['is_dataset_max'] else ''}, is "
+          f"{cz['top_share_of_total'] * 100:.1f}% of the city's total sale value and raises the mean by "
+          f"{money(cz['mean_raised_by_top'])}. Without it: mean {money(cz['mean_without_top'])}, "
+          f"median {money(cz['median_without_top'])}, gap {cz['gap_without_top'] * 100:.1f}%; "
+          f"largest gap would then be {', '.join(cz['largest_without_top'])}.")
+    print(f"    Sales over $5,000,000 in {cz['city']}: {', '.join(money(p) for p in cz['over_scope_prices'])}; "
+          f"without them the mean is {money(cz['mean_without_over_scope'])} "
+          f"(gap {cz['gap_without_over_scope'] * 100:.1f}%).")
     print("\nQ3. Rank by mean sale price: all rows vs price scope (1 = highest mean)")
     for c in sorted(a["q3"]["rank_all_rows"], key=lambda c: a["q3"]["rank_all_rows"][c]):
         ra, rs = a["q3"]["rank_all_rows"][c], a["q3"]["rank_price_scope"][c]

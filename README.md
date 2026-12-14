@@ -4,21 +4,29 @@
 
 The dashboard answers one question: **around which university campus do homes cost the least, sell the fastest and sit closest to campus?** It is for anyone comparing college towns as a place to buy, such as a student, a family with a student, or a faculty or staff member about to move. It covers 35,442 completed home sales around 11 university campuses in 18 cities, which closed between March 2023 and March 2026.
 
-What each part of the page shows:
+The page has two parts.
 
-- **Campus dropdown.** Picks one of the 11 campuses, or "All campuses". Everything below it updates for that choice. The choice is kept in the address (`?campus=...`), so a view can be shared as a link.
-- **Four number cards:**
-  - **Sales:** how many completed sales there are near the campus.
-  - **Median sale price:** the price of a typical home.
-  - **Median days on market:** how quickly a typical listed home went under contract.
-  - **Median miles to campus:** the straight-line distance of a typical sale from campus.
+**Q1 to Q10** answer ten fixed questions about price, speed of sale, taxes and distance. Q1 to Q6 never change. Q7 to Q10 each have their own settings.
 
-  The price and days-on-market cards also say how many sales each one used and how many it left out.
-- **Bar chart:** median sale price for each city near the campus, from most to least expensive.
-- **Scatter chart:** one dot per sale, showing sale price against miles to campus, so you can see whether homes closer to campus cost more. Prices are on a log scale so that $10,000 and $5,000,000 both fit.
-- **Line chart:** the number of sales that closed each month, showing the busy and quiet seasons.
+**Explore the sales** lets you filter the sales yourself. It never changes Q1 to Q10.
 
-Each chart's title states what it shows for the selected campus, and each chart has a "Show the numbers as a table" view. Every count, median and date range on the page is computed in the browser from the data when the page loads.
+- **Filters:**
+  - campus area or city;
+  - year sold;
+  - bedrooms (1 to 5, or 6 or more);
+  - a minimum and maximum price;
+  - miles to campus, with a two-handle slider and two number boxes that stay in sync;
+  - garage, basement and fireplace, each Any, Yes, No or Unknown.
+  
+  For garage, Yes means 1 or more spaces, No means 0 spaces and Unknown means blank. A blank is always Unknown, never No. The price rule always applies, even if a wider price range is typed.
+- **Map:** one marker per city, placed at the median latitude and longitude of that city's sales. Clicking a marker filters everything below to that city. "Show all cities" (or clicking the marker again) clears it.
+- **Four key numbers:** sales, median sale price, median days on market and median miles to campus. The days-on-market card says how many sales it skipped because a date is blank.
+- **Three charts:** median sale price by city, sale price against miles to campus (one dot per sale), and sales per month.
+- **Side-by-side comparison:** compares two campus areas or cities with the current filters.
+- **Sortable table:** one row per city. Click a column heading to sort by it.
+- **Shareable link:** every setting, including the map choice and the Q7 to Q10 settings, is kept in the page address. "Copy link to this view" copies it.
+
+If nothing matches the filters, the page says so instead of showing empty charts. Every count, median and date range on the page is computed in the browser from the data when the page loads.
 
 ## Live site
 
@@ -26,21 +34,23 @@ https://deelaw98.github.io/college-town-home-sales/
 
 ## Data notes
 
-The site reads `data/dashboard_data.json`. It is made from `data/college_town_home_sales.csv` by `scripts/build_dashboard_data.py`, and it keeps all **35,442** rows, one per `listing_id`. No row is deleted from the file. Instead, each figure on the page leaves out the rows that cannot be used for it, and the page says how many it left out. Every figure is a **median**, never an average. For an even number of sales, the median is the halfway point between the two middle values.
+The site reads `data/dashboard_data.json`. It is made from `data/college_town_home_sales.csv` by `scripts/build_dashboard_data.py`, and it keeps all **35,442** rows, one per `listing_id`. No row is deleted from the file. Instead, each figure on the page leaves out the rows that cannot be used for it, and the page says how many it left out. Every figure is a **median** unless a question asks for the mean (Q2 and Q3). For an even number of sales, the median is the halfway point between the two middle values.
 
 ### How each figure is defined
 
-| Figure | Definition | Rows used for "All campuses" |
-|---|---|---:|
-| Sales | Count of completed sales | 35,442 (all) |
-| Median sale price | Median `sale_price` of sales from $10,000 to $5,000,000 | 35,371 |
-| Median days on market | Median of `contract_date` minus `list_date`, in days | 28,042 |
-| Median miles to campus | Median `miles_to_campus`, the straight-line distance to the nearest campus's landmark (not driving distance) | 35,442 (all) |
-| Bar chart | Median sale price per city, same price rule as the card | 35,371 |
-| Scatter chart | One dot per sale, same price rule as the card | 35,371 dots |
-| Line chart | Count of sales by the month of `sale_date` | 35,436 |
+Every figure in "Explore the sales" uses only sales from $10,000 to $5,000,000 (the price rule).
 
-For "All campuses", the cards show 35,442 sales, a median price of $410,000, a median of 11 days on market and a median of 3.4 miles to campus.
+| Figure | Definition | Rows used with no filters |
+|---|---|---:|
+| Sales | Count of completed sales | 35,371 |
+| Median sale price | Median `sale_price` | 35,371 |
+| Median days on market | Median of `contract_date` minus `list_date`, in days | 28,028 |
+| Median miles to campus | Median `miles_to_campus`, the straight-line distance to the nearest campus's landmark (not driving distance) | 35,371 |
+| Bar chart | Median sale price per city | 35,371 |
+| Scatter chart | One dot per sale | 35,371 dots |
+| Line chart | Count of sales by the month of `sale_date` | 35,365 |
+
+With no filters, the key numbers are 35,371 sales, a median price of $410,000, a median of 11 days on market and a median of 3.4 miles to campus.
 
 ### What the site does about the five problems in the data
 
@@ -48,7 +58,7 @@ For "All campuses", the cards show 35,442 sales, a median price of $410,000, a m
 
 **1. Days on market and blank dates.**
 - **Definition:** Days on market is the contract date minus the list date: the time from listing to an accepted offer. It does not use `sale_date - list_date`, which would add the time it takes to close.
-- **Skipped rows:** **7,400** sales are skipped because they are missing a list date, a contract date or both. 6,180 have no list date, 6,528 have no contract date and 5,308 have neither, and 6,180 + 6,528 − 5,308 = 7,400. That leaves **28,042** sales for days on market.
+- **Skipped rows:** **7,400** sales are skipped because they are missing a list date, a contract date or both. 6,180 have no list date, 6,528 have no contract date and 5,308 have neither, and 6,180 + 6,528 − 5,308 = 7,400. That leaves **28,042** sales for days on market, or **28,028** inside the price rule (what "Explore the sales" uses with no filters).
 - **Blanks are not zero:** A blank date is never counted as 0 days, because that would make thousands of homes look as if they sold instantly.
 - **Real zeros are kept:** The 384 sales that went under contract on the day they were listed really are 0 days, so they are kept.
 - **Long waits are kept:** 67 sales took more than 365 days to go under contract. They are also kept, and they are one reason the site uses the median.
@@ -61,7 +71,7 @@ For "All campuses", the cards show 35,442 sales, a median price of $410,000, a m
 **3. Impossible prices.**
 - **The problem:** The lowest sale price in the data is $0 and the highest is $81,510,000.
 - **The price rule:** Price figures use only sales from **$10,000 to $5,000,000**. That leaves out **71** sales: 40 under $10,000 (4 of them under $1,000, including 1 at $0) and 31 over $5,000,000.
-- **Where the rule applies:** It is used by the median price card, the bar chart and the scatter chart, which keep **35,371** sales. The page states the rule and how many sales it leaves out for the selected campus.
+- **Where the rule applies:** Every figure in "Explore the sales" uses it, so with no filters they keep **35,371** sales. A typed price outside the rule is pulled back inside it, and the page says so. Q2, Q3 and Q9 use all rows instead, as the page explains.
 
 **4. The unreliable `home_type` column.**
 - **The problem:** 35,263 rows say `SINGLE_FAMILY`, including the State College condo units. 177 say `HOME_TYPE_UNKNOWN` and 2 say `CONDO`.
@@ -73,11 +83,11 @@ For "All campuses", the cards show 35,442 sales, a median price of $410,000, a m
 
 ### Sales with no sale date, and the line chart
 
-6 sales have no `sale_date`. They are counted in the Sales card, but they cannot be placed in a month, so the line chart leaves them out. That is why the line chart counts **35,436** sales (35,442 − 6).
+6 sales have no `sale_date`. They are counted in the Sales card, but they cannot be placed in a month, so the line chart leaves them out. All 6 are inside the price rule, so with no filters the line chart counts **35,365** sales (35,371 − 6). Choosing a year also leaves them out, because their year is unknown.
 
 The first sale in the data closed on 27 March 2023 and the last on 25 March 2026. The line chart covers those **37 months**, and labels the first and last as **partial months**, because the data covers only part of each.
 
-**Why the line chart does not use the price rule:** The price rule exists to keep impossible prices out of figures that are computed from prices. The line chart does not use prices. It counts how many sales closed each month, just as the Sales card counts all sales. A sale with an implausible recorded price is still a sale with a closing date, so it is counted in its month. Applying the rule would also make the line chart's total disagree with the Sales card for no reason.
+**Why the line chart uses the price rule:** Every figure in "Explore the sales" uses the same filtered sales, so the line chart's total matches the Sales card (apart from the 6 sales with no date). Q9, which counts sales per month for one city, uses all rows instead.
 
 ### Where the data comes from
 
@@ -103,13 +113,15 @@ python3 scripts/check_dashboard.py
 
 - `build_dashboard_data.py` rewrites `data/dashboard_data.json` from the CSV.
 - `answer_key.py` prints the answers to Q1 to Q6, and to Q7 to Q10 for a few example settings. It computes them from `data/college_town_home_sales.sqlite` with SQL, not from the JSON, and lists its rules at the top.
-- `check_dashboard.py` checks that every field in the JSON equals the SQLite value for the same `listing_id`, blanks included. It then recomputes the dashboard figures and the Q1 to Q10 answers from the JSON and compares them with the SQLite results. It prints "OK" or lists the differences.
+- `check_dashboard.py` checks that every field in the JSON equals the SQLite value for the same `listing_id`, blanks included. It then recomputes the dashboard figures, the Q1 to Q10 answers, the Explore key numbers for example filters and the map marker positions from the JSON and compares them with the SQLite results. It prints "OK" or lists the differences.
 
 ## Tools we used
 
 - **Claude Code on the web:** the AI coding agent that wrote the code, the scripts and the data file.
 - **The Claude chat assistant:** used to plan the work and to check the agent's numbers.
-- **[Chart.js](https://www.chartjs.org/) 4.4.1** (MIT License), loaded from cdnjs: draws the three charts.
+- **[Chart.js](https://www.chartjs.org/) 4.4.1** (MIT License), loaded from cdnjs: draws the charts.
+- **[Leaflet](https://leafletjs.com/) 1.9.4** (BSD-2-Clause License), loaded from cdnjs: draws the map.
+- **Map tiles:** [CARTO](https://carto.com/attributions) basemaps (light and dark), with map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 - **Python 3 standard library:** runs `scripts/build_dashboard_data.py` and `scripts/check_dashboard.py`, with no extra packages.
 - **SQLite:** `scripts/check_dashboard.py` uses it to recompute every figure from `data/college_town_home_sales.sqlite`, as a second check.
 - **GitHub Pages with GitHub Actions:** `.github/workflows/pages.yml` publishes the site each time `main` is pushed.
