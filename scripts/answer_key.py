@@ -320,6 +320,45 @@ def city_locations(con):
     return {c: [median(lat[c]), median(lon[c])] for c in lat}
 
 
+# ---------- Insights, part 1: what the price rule changes ----------
+
+def insights(con):
+    """Before-and-after numbers for the Insights section: all rows versus the
+    price rule ($10,000 to $5,000,000)."""
+    def stats(where="1", params=()):
+        prices = [r[0] for r in con.execute(
+            f"SELECT sale_price FROM home_sales WHERE {where}", params)]
+        return {"count": len(prices), "mean": sum(prices) / len(prices), "median": median(prices)}
+
+    under, under_1000, zero, over, top = con.execute(
+        f"SELECT SUM(sale_price < {PRICE_MIN}), SUM(sale_price < 1000), SUM(sale_price = 0), "
+        f"SUM(sale_price > {PRICE_MAX}), MAX(sale_price) FROM home_sales").fetchone()
+    a2, a3 = q2(con), q3(con)
+    city = a2["largest_gap"][0]
+    city_all = stats(f"{CITY} = ?", (city,))
+    city_scope = stats(f"{CITY} = ? AND {IN_SCOPE}", (city,))
+    # Q2's gap, computed again with the price rule.
+    scope_mean = a3["mean_price_scope"]
+    scope_median = {c: median(v) for c, v in grouped(con, CITY, "sale_price", IN_SCOPE).items()}
+    gap_scope = {c: (scope_mean[c] - scope_median[c]) / scope_median[c] for c in scope_mean}
+    return {
+        "excluded": {"total": under + over, "under": under, "under_1000": under_1000,
+                     "zero": zero, "over": over, "max_price": top},
+        "overall": {"all_rows": stats(), "price_rule": stats(IN_SCOPE)},
+        "city": city,
+        "city_all_rows": dict(city_all, gap=a2["gap"][city]),
+        "city_price_rule": dict(city_scope, gap=gap_scope[city]),
+        "top_sale": {"price": a2["cause"]["top_price"],
+                     "mean_raised_by": a2["cause"]["mean_raised_by_top"],
+                     "gap_without": a2["cause"]["gap_without_top"],
+                     "largest_gap_without": a2["cause"]["largest_without_top"]},
+        "largest_gap_price_rule": ties(gap_scope),
+        "largest_gap_price_rule_value": max(gap_scope.values()),
+        "rank_changes": {c: [a3["rank_all_rows"][c], a3["rank_price_scope"][c]] for c in a3["changes"]},
+        "mean_by_city": {c: [a3["mean_all_rows"][c], a3["mean_price_scope"][c]] for c in sorted(a3["mean_all_rows"])},
+    }
+
+
 # Example Explore filters, checked by check_dashboard.py and the browser test.
 EXPLORE_EXAMPLES = [
     {},
@@ -340,6 +379,7 @@ def all_answers(con):
         out[q] = [fns[q](con, **s) for s in settings]
     out["explore"] = [explore(con, **f) for f in EXPLORE_EXAMPLES]
     out["city_locations"] = city_locations(con)
+    out["insights"] = insights(con)
     return out
 
 
@@ -387,7 +427,7 @@ def print_answers(a):
     for u, p in sorted(a["q4"]["pct_change"].items(), key=lambda kv: -kv[1]):
         print(f"    {u:48} {money(a['q4']['median_2024'][u]):>10} -> "
               f"{money(a['q4']['median_2025'][u]):>10}  {p:+6.2f}%")
-    print("    Largest change:", ", ".join(a["q4"]["largest"]))
+    print("    Largest increase:", ", ".join(a["q4"]["largest"]))
     print("    Decreases:", ", ".join(a["q4"]["decreases"]) or "none")
 
     print("\nQ5. Median days on market per campus area (price scope, rows with both dates)")
@@ -423,5 +463,30 @@ def print_answers(a):
         print(f"  Q10 {r['university']}, budget {money(r['max_budget'])} (used {money(r['budget_used'])}), "
               f"{r['min_beds']}+ beds: {r['count']:,} sales, median {r['median_miles']} mi")
 
+def print_insights(i):
+    print("\nInsights, part 1: all rows versus the price rule ($10,000 to $5,000,000)")
+    e = i["excluded"]
+    print(f"    Left out by the rule: {e['total']} sales ({e['under']} under $10,000, of which "
+          f"{e['under_1000']} under $1,000 and {e['zero']} at $0; {e['over']} over $5,000,000; "
+          f"highest {money(e['max_price'])})")
+    for label, key in (("All rows", "all_rows"), ("Price rule", "price_rule")):
+        o = i["overall"][key]
+        print(f"    {label:10} overall: {o['count']:,} sales, mean {money(o['mean'])}, median {money(o['median'])}")
+    for label, key in (("All rows", "city_all_rows"), ("Price rule", "city_price_rule")):
+        o = i[key]
+        print(f"    {label:10} {i['city']}: {o['count']:,} sales, mean {money(o['mean'])}, "
+              f"median {money(o['median'])}, gap {o['gap'] * 100:.1f}%")
+    t = i["top_sale"]
+    print(f"    The {money(t['price'])} sale raises the mean by {money(t['mean_raised_by'])}; "
+          f"without it the gap is {t['gap_without'] * 100:.1f}% and the largest gap is "
+          f"{', '.join(t['largest_gap_without'])}")
+    print(f"    Largest Q2 gap with the price rule: {', '.join(i['largest_gap_price_rule'])} "
+          f"({i['largest_gap_price_rule_value'] * 100:.1f}%)")
+    print("    Q3 rank changes (all rows -> price rule): " + "; ".join(
+        f"{c} {r[0]} -> {r[1]}" for c, r in i["rank_changes"].items()))
+
+
 if __name__ == "__main__":
-    print_answers(all_answers(connect()))
+    answers = all_answers(connect())
+    print_answers(answers)
+    print_insights(answers["insights"])

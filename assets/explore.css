@@ -139,9 +139,9 @@
   min-height: 44px;
   padding: 0.4rem 0.9rem;
   border-radius: 6px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--surface-card);
+  border: 1px solid var(--button-fill);
+  background: var(--button-fill);
+  color: var(--button-fill-text);
   cursor: pointer;
 }
 
@@ -168,8 +168,34 @@
 .map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 0.5rem; }
 .map-note { margin: 0; font-size: 0.9rem; color: var(--text-secondary); }
 
-.explore .leaflet-container { font-family: var(--font-body); }
-.explore .leaflet-control-attribution { font-size: 0.75rem; }
+.explore .leaflet-container { font-family: var(--font-body); background: var(--surface-page); }
+
+/* Dark mode: darken the tiles only. The markers are in another pane. */
+.explore .leaflet-tile-pane { filter: var(--tile-filter); }
+
+/* Map controls, attribution and tooltips follow the theme. */
+.explore .leaflet-bar a, .explore .leaflet-bar a:hover {
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border-bottom-color: var(--border);
+}
+.explore .leaflet-bar { border-color: var(--border); }
+.explore .leaflet-control-attribution {
+  font-size: 0.75rem;
+  background: var(--surface-card);
+  color: var(--text-secondary);
+}
+.explore .leaflet-control-attribution a { color: var(--link); }
+.explore .leaflet-tooltip {
+  background: var(--tooltip-bg);
+  color: var(--tooltip-text);
+  border-color: var(--tooltip-bg);
+  font-size: 0.85rem;
+}
+.explore .leaflet-tooltip-top::before { border-top-color: var(--tooltip-bg); }
+.explore .leaflet-tooltip-bottom::before { border-bottom-color: var(--tooltip-bg); }
+.explore .leaflet-tooltip-left::before { border-left-color: var(--tooltip-bg); }
+.explore .leaflet-tooltip-right::before { border-right-color: var(--tooltip-bg); }
 
 @media (max-width: 600px) { .map { height: 300px; } }
 
