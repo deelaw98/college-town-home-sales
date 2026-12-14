@@ -1,263 +1,74 @@
-/* Styles for the Q1 to Q10 report. Base tokens (surfaces, text, borders) are in
-   dashboard.css; every color used here is a CSS variable so dark mode can be
-   switched with the same tokens. */
+/* Q1 to Q10, Insights and Data and methods. Colors, type sizes and spacing
+   come from the tokens at the top of site.css. */
 
-:root {
-  --font-body: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --accent: #2a78d6;          /* the answer: highlighted bars, lines and rows */
-  --quiet: #b4b3ad;           /* everything else in a chart */
-  --accent-soft: #e3eefb;     /* answer rows in the tables */
-  --label-bg: #e9e8e3;        /* the Q1 to Q10 labels */
-  --link: #1f63b8;
-  --tooltip-bg: #1a1a19;      /* chart and map tooltips */
-  --tooltip-text: #f0efec;
-  --marker: #2a78d6;          /* map markers */
-  --marker-ring: #0b0b0b;
-  --marker-selected: #d9480f;
-  --marker-empty: #9a9993;
-  --tile-filter: none;        /* map tiles (OpenStreetMap) */
-  --button-bg: #fcfcfb;
-  --button-fill: #1f63b8;      /* filled buttons such as Reset */
-  --button-fill-text: #ffffff;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --accent: #3987e5;
-    --quiet: #5c5b56;
-    --accent-soft: #1c2c40;
-    --label-bg: #2a2926;
-    --link: #8ab8f0;
-    --tooltip-bg: #f0efec;
-    --tooltip-text: #121211;
-    --marker: #4c97ee;
-    --marker-ring: #ffffff;
-    --marker-selected: #e8590c;
-    --marker-empty: #8a8984;
-    /* Dark map: invert the light OpenStreetMap tiles, then turn the hues back
-       so water stays blue and parks green. Only the tile pane is filtered. */
-    --tile-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.6);
-    --button-bg: #262624;
-    --button-fill: #3987e5;
-    --button-fill-text: #121211;
-  }
-}
-
-:root[data-theme="dark"] {
-  --accent: #3987e5;
-  --quiet: #5c5b56;
-  --accent-soft: #1c2c40;
-  --label-bg: #2a2926;
-  --link: #8ab8f0;
-  --tooltip-bg: #f0efec;
-  --tooltip-text: #121211;
-  --marker: #4c97ee;
-  --marker-ring: #ffffff;
-  --marker-selected: #e8590c;
-  --marker-empty: #8a8984;
-  /* Dark map: invert the light OpenStreetMap tiles, then turn the hues back
-     so water stays blue and parks green. Only the tile pane is filtered. */
-  --tile-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.6);
-  --button-bg: #262624;
-  --button-fill: #3987e5;
-  --button-fill-text: #121211;
-}
-
-body { font-family: var(--font-body); font-size: 1.0625rem; }
-
-a { color: var(--link); }
-
-.toc {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 0.75rem;
-}
-
-.toc a {
-  text-decoration: none;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-card);
-  font-size: 0.9rem;
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
-}
-
-.toc a:focus-visible, .settings :focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.q, .explore, .insights {
-  background: var(--surface-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 1.25rem 1.25rem 1rem;
-  margin: 0 0 20px;
-  min-width: 0;
-  scroll-margin-top: 12px;
-}
-
+/* ---------- Question sections ---------- */
 .q-label {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0 0 0.5rem;
-  padding: 0.1rem 0.55rem;
-  border-radius: 6px;
-  background: var(--label-bg);
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-size: var(--fs-small);
   font-weight: 700;
-  font-size: 0.9rem;
+  line-height: 1.6;
 }
 
-.q-label .tag {
-  font-weight: 600;
-  color: var(--text-secondary);
-}
+.q-label .tag { font-weight: 600; color: var(--text-secondary); }
 
-.q h2, .explore > h2, .insights > h2 {
-  font-size: clamp(1.2rem, 3vw, 1.45rem);
-  line-height: 1.25;
-  margin: 0 0 0.75rem;
-}
+.q h2, .insights > h2, .explore > h2, .rules h2 { max-width: 40em; }
 
 .answer {
-  font-size: 1.1rem;
+  max-width: var(--measure);
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lead);
   line-height: 1.5;
-  margin: 0 0 0.5rem;
-  max-width: 50rem;
 }
-
 .answer strong { font-weight: 700; }
 
 .scope {
-  font-size: 0.9rem;
+  max-width: var(--measure);
+  margin: 0 0 var(--space-5);
+  font-size: var(--fs-small);
   color: var(--text-secondary);
-  margin: 0 0 0.9rem;
-  max-width: 50rem;
-}
-
-.settings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  margin: 0 0 0.9rem;
-}
-
-.settings label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  flex: 1 1 11rem;
-  max-width: 16rem;
-  min-width: 0;
-}
-
-.settings label.wide { flex-basis: 20rem; max-width: 28rem; }
-
-.settings select, .settings input {
-  font: inherit;
-  font-weight: 400;
-  color: var(--text-primary);
-  background: var(--surface-page);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.45rem 0.6rem;
-  min-height: 44px;
-  width: 100%;
-  min-width: 0;
-  flex: none;   /* dashboard.css gives select a flex-basis, which would set its height here */
-}
-
-.empty {
-  margin: 0 0 0.9rem;
-  padding: 0.8rem 1rem;
-  border: 1px dashed var(--border);
-  border-radius: 8px;
-  color: var(--text-primary);
-  background: var(--surface-page);
 }
 
 .q .chart-box { height: 340px; }
 
-.table-view tr.is-answer td {
-  background: var(--accent-soft);
-  font-weight: 600;
-}
-
+.table-view tr.is-answer td { background: var(--accent-soft); font-weight: 600; }
 .table-view { overflow-x: auto; }
 
-.explore .chart-card { background: var(--surface-page); }
-
-.citation {
-  margin: 1rem 0 0;
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-}
-
-.rules { margin-bottom: 2rem; }
-
-/* ---------- Header and theme toggle ---------- */
-.header-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-
-.header-top h1 { flex: 1 1 18rem; min-width: 0; }
-
-.theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0.4rem 0.9rem;
-  font: inherit;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  background: var(--button-bg);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.theme-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.theme-icon { flex: none; }
-
 /* ---------- Insights ---------- */
-.insight + .insight { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
-.insight h3 { font-size: 1.15rem; margin: 0 0 0.5rem; }
-.insight p { max-width: 50rem; margin: 0 0 0.75rem; }
-.insight code, .rules code { font-size: 0.9em; overflow-wrap: anywhere; }
-.insight .chart-card { background: var(--surface-page); margin-top: 1rem; }
+.insight + .insight { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--border); }
+.insight h3 { margin: 0 0 var(--space-3); }
+.insight p { max-width: var(--measure); }
+.insight .chart-card { margin-top: var(--space-5); }
 
 .insight-table {
-  border-collapse: collapse;
   width: 100%;
-  max-width: 44rem;
-  margin: 0.5rem 0;
-  font-size: 0.95rem;
+  max-width: 46rem;
+  margin: var(--space-4) 0 0;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
 }
-
-.insight-table caption { text-align: left; font-weight: 700; padding: 0 0 0.4rem; }
-.insight-table th, .insight-table td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); }
+.insight-table caption { text-align: left; font-size: var(--fs-body); font-weight: 700; padding: 0 0 var(--space-2); }
+.insight-table th, .insight-table td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); }
+.insight-table thead th { font-size: var(--fs-caption); color: var(--text-secondary); }
 .insight-table .num { text-align: right; }
+
+/* ---------- Data and methods ---------- */
+.rules ul { margin: 0; padding-left: 1.2rem; max-width: var(--measure); }
+.rules li { margin-bottom: var(--space-3); }
+.rules li:last-child { margin-bottom: 0; }
+.citation { margin: var(--space-5) 0 0; font-size: var(--fs-small); color: var(--text-secondary); max-width: var(--measure); }
 
 /* ---------- Short labels for phones (see setText in report.js) ---------- */
 .label-short { display: none; }
 
 @media (max-width: 600px) {
-  .q, .explore, .insights { padding-left: 0.75rem; padding-right: 0.75rem; }
-
   /* Every table fits a phone screen: smaller text, tight cells, short
      headings and short campus names. Numbers stay on one line. */
   .table-view table, .insight-table { font-size: 0.75rem; }

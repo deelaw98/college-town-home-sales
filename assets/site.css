@@ -1,0 +1,572 @@
+/* =====================================================================
+   Site styles: palette, type scale, spacing scale, page layout, header,
+   navigation, sections, cards, charts, tables and controls.
+   report.css (Q1 to Q10, Insights) and explore.css (Explore the sales)
+   build on these tokens. Every color on the page comes from the palette
+   below; charts and the map read the same variables from JavaScript.
+   ===================================================================== */
+
+/* ---------- 1. Palette (light) ---------- */
+:root {
+  color-scheme: light;
+
+  /* Brand colors */
+  --c-accent: #2a78d6;          /* answers: highlighted bars, rows, markers */
+  --c-accent-strong: #1f63b8;   /* links and filled buttons (text on it passes 4.5:1) */
+  --c-accent-tint: #e3eefb;     /* answer rows in tables */
+  --c-highlight: #d9480f;       /* a selected item, such as the chosen city on the map */
+  --c-quiet: #b4b3ad;           /* everything that is not the answer */
+
+  /* Neutrals, from page to ink */
+  --c-paper: #f5f4f0;           /* page background */
+  --c-surface: #fdfdfc;         /* cards and sections */
+  --c-sunken: #f1f0eb;          /* boxes inside a section: charts, inputs */
+  --c-line: #dddcd6;            /* borders */
+  --c-line-soft: #e8e7e1;       /* chart grid lines */
+  --c-ink-faint: #8a8984;       /* chart axes */
+  --c-ink-muted: #55544f;       /* secondary text */
+  --c-ink: #121211;             /* main text */
+
+  /* Colors the palette does not cover with a plain hex value */
+  --c-accent-fill: rgba(42, 120, 214, 0.32);   /* scatter dots */
+  --c-on-accent: #ffffff;                       /* text on filled buttons */
+  --c-tooltip: #1d1d1b;
+  --c-on-tooltip: #f2f1ee;
+  --c-marker-ring: #121211;
+  --tile-filter: none;
+  --shadow-nav: 0 1px 0 var(--c-line), 0 6px 16px rgba(18, 18, 17, 0.06);
+}
+
+/* ---------- 1b. Palette (dark): only the palette changes ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --c-accent: #3987e5;
+    --c-accent-strong: #3987e5;
+    --c-accent-tint: #1c2c40;
+    --c-highlight: #e8590c;
+    --c-quiet: #5c5b56;
+    --c-paper: #111110;
+    --c-surface: #1a1a19;
+    --c-sunken: #151514;
+    --c-line: #34332f;
+    --c-line-soft: #2b2a27;
+    --c-ink-faint: #75746e;
+    --c-ink-muted: #c3c2b7;
+    --c-ink: #f0efec;
+    --c-accent-fill: rgba(57, 135, 229, 0.38);
+    --c-on-accent: #111110;
+    --c-tooltip: #f0efec;
+    --c-on-tooltip: #111110;
+    --c-marker-ring: #ffffff;
+    /* Dark map: invert the light OpenStreetMap tiles, then turn the hues
+       back so water stays blue and parks green. Only the tile pane. */
+    --tile-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.6);
+    --shadow-nav: 0 1px 0 var(--c-line), 0 6px 16px rgba(0, 0, 0, 0.35);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-accent: #3987e5;
+  --c-accent-strong: #3987e5;
+  --c-accent-tint: #1c2c40;
+  --c-highlight: #e8590c;
+  --c-quiet: #5c5b56;
+  --c-paper: #111110;
+  --c-surface: #1a1a19;
+  --c-sunken: #151514;
+  --c-line: #34332f;
+  --c-line-soft: #2b2a27;
+  --c-ink-faint: #75746e;
+  --c-ink-muted: #c3c2b7;
+  --c-ink: #f0efec;
+  --c-accent-fill: rgba(57, 135, 229, 0.38);
+  --c-on-accent: #111110;
+  --c-tooltip: #f0efec;
+  --c-on-tooltip: #111110;
+  --c-marker-ring: #ffffff;
+  --tile-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.6);
+  --shadow-nav: 0 1px 0 var(--c-line), 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- 2. Roles: what each palette color is used for ----------
+   The scripts read these names (cssVar in report.js and explore.js). */
+:root {
+  --surface-page: var(--c-paper);
+  --surface-card: var(--c-surface);
+  --surface-sunken: var(--c-sunken);
+  --border: var(--c-line);
+  --text-primary: var(--c-ink);
+  --text-secondary: var(--c-ink-muted);
+  --accent: var(--c-accent);
+  --accent-soft: var(--c-accent-tint);
+  --quiet: var(--c-quiet);
+  --link: var(--c-accent-strong);
+  --focus: var(--c-accent);
+  --error: #b3261e;
+  --label-bg: var(--c-sunken);
+  /* charts */
+  --series-1: var(--c-accent);
+  --series-1-fill: var(--c-accent-fill);
+  --grid: var(--c-line-soft);
+  --axis: var(--c-ink-faint);
+  --tooltip-bg: var(--c-tooltip);
+  --tooltip-text: var(--c-on-tooltip);
+  /* map */
+  --marker: var(--c-accent);
+  --marker-selected: var(--c-highlight);
+  --marker-empty: var(--c-ink-faint);
+  --marker-ring: var(--c-marker-ring);
+  /* buttons */
+  --button-bg: var(--c-surface);
+  --button-fill: var(--c-accent-strong);
+  --button-fill-text: var(--c-on-accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --error: #f2b8b5; }
+}
+:root[data-theme="dark"] { --error: #f2b8b5; }
+
+/* ---------- 3. Type scale (one family: Source Sans 3) ---------- */
+:root {
+  --font-body: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-caption: 0.8125rem;                               /* 13px: chart notes, captions */
+  --fs-small: 0.9375rem;                                 /* 15px: scope lines, labels */
+  --fs-body: 1.0625rem;                                  /* 17px: body text */
+  --fs-lead: 1.1875rem;                                  /* 19px: each question's answer */
+  --fs-h3: 1.25rem;                                      /* 20px */
+  --fs-h2: clamp(1.375rem, 1.15rem + 0.9vw, 1.625rem);   /* 22-26px */
+  --fs-h1: clamp(1.875rem, 1.35rem + 2.2vw, 2.75rem);    /* 30-44px */
+  --fs-number: clamp(1.75rem, 1.5rem + 1vw, 2.125rem);   /* 28-34px: key numbers */
+  --lh-body: 1.6;
+  --lh-heading: 1.25;
+  --lh-tight: 1.15;
+  --measure: 31em;           /* longest line of prose: about 70 characters at any text size */
+}
+
+/* ---------- 4. Spacing scale, sizes and shapes ---------- */
+:root {
+  --space-1: 0.25rem;   /*  4px */
+  --space-2: 0.5rem;    /*  8px */
+  --space-3: 0.75rem;   /* 12px */
+  --space-4: 1rem;      /* 16px */
+  --space-5: 1.5rem;    /* 24px */
+  --space-6: 2rem;      /* 32px */
+  --space-7: 3rem;      /* 48px */
+  --page-max: 66rem;    /* content width */
+  --gutter: var(--space-5);
+  --section-pad: var(--space-6);
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --control-height: 44px;
+  --nav-height: 56px;
+}
+
+@media (max-width: 760px) {
+  :root { --gutter: var(--space-4); --section-pad: var(--space-4); --nav-height: 52px; }
+}
+/* Narrow phones: a little less padding so every table fits without scrolling. */
+@media (max-width: 420px) {
+  :root { --gutter: var(--space-3); --section-pad: var(--space-3); }
+}
+
+/* ---------- 5. Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+/* Elements hidden with the hidden attribute stay hidden, whatever their display style. */
+[hidden] { display: none !important; }
+
+html { scroll-padding-top: calc(var(--nav-height) + var(--space-4)); }
+
+body {
+  margin: 0;
+  background: var(--surface-page);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, h2, h3, h4 { line-height: var(--lh-heading); letter-spacing: -0.01em; }
+h1 { font-size: var(--fs-h1); font-weight: 700; line-height: var(--lh-tight); margin: 0 0 var(--space-3); }
+h2 { font-size: var(--fs-h2); font-weight: 700; margin: 0 0 var(--space-3); }
+h3 { font-size: var(--fs-h3); font-weight: 700; margin: 0 0 var(--space-2); }
+h4 { font-size: var(--fs-body); font-weight: 700; margin: 0 0 var(--space-2); }
+p { margin: 0 0 var(--space-3); }
+
+a { color: var(--link); text-underline-offset: 0.15em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+code { font-size: 0.9em; overflow-wrap: anywhere; }
+
+.num, .card-value, td.num, dd { font-variant-numeric: tabular-nums; }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-4);
+  top: -100px;
+  z-index: 1100;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--button-fill);
+  color: var(--button-fill-text);
+  font-weight: 600;
+}
+.skip-link:focus { top: var(--space-2); }
+
+/* ---------- 6. Page layout ---------- */
+.wrap {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
+}
+
+main.wrap { padding-top: var(--space-6); padding-bottom: var(--space-7); }
+
+/* ---------- 7. Header ---------- */
+.page-header {
+  background: var(--surface-card);
+  border-bottom: 1px solid var(--border);
+}
+
+.page-header .wrap { padding-top: var(--space-7); padding-bottom: var(--space-6); }
+
+.eyebrow {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.page-header h1 { max-width: 22ch; }
+
+.intro {
+  max-width: var(--measure);
+  margin: 0;
+  font-size: var(--fs-lead);
+  color: var(--text-secondary);
+}
+
+
+/* ---------- 8. Sticky navigation ---------- */
+.site-nav {
+  position: sticky;
+  top: 0;
+  z-index: 1000;   /* above the map's panes */
+  background: var(--surface-card);
+  box-shadow: var(--shadow-nav);
+}
+
+.site-nav .wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--nav-height);
+}
+
+.nav-toggle { display: none; }
+
+.toc {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc li { display: contents; }
+
+.toc a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.toc a:hover { color: var(--text-primary); background: var(--surface-sunken); }
+.toc a[aria-current="true"] { color: var(--button-fill-text); background: var(--button-fill); }
+.toc .toc-gap { margin-left: var(--space-3); }
+
+.theme-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--button-bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.theme-toggle:hover { background: var(--surface-sunken); }
+.theme-icon { flex: none; }
+
+/* Narrow screens: a "Sections" button opens the links as a panel. */
+@media (max-width: 760px) {
+  .js-nav .nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    font: inherit;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    color: var(--text-primary);
+    background: var(--button-bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .nav-toggle .nav-current { color: var(--accent); }
+  .nav-toggle svg { transition: transform 0.15s; }
+  .nav-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .js-nav .site-nav .wrap { justify-content: space-between; }
+
+  .js-nav .toc {
+    display: none;
+    position: absolute;
+    left: 0; right: 0; top: 100%;
+    padding: var(--space-3) var(--gutter) var(--space-4);
+    background: var(--surface-card);
+    box-shadow: var(--shadow-nav);
+    grid-template-columns: repeat(5, 1fr);
+    gap: var(--space-2);
+  }
+  .js-nav .toc.is-open { display: grid; }
+  .js-nav .toc a { min-height: 44px; border: 1px solid var(--border); }
+  .js-nav .toc .toc-wide { grid-column: span 5; justify-content: flex-start; padding: 0 var(--space-3); }
+  .toc .toc-gap { margin-left: 0; }
+}
+
+/* ---------- 9. Sections ---------- */
+.part-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-7) 0 var(--space-4);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.part-label::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.part-label.part-first { margin-top: 0; }
+
+.q, .insights, .explore, .rules {
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--section-pad);
+  margin: 0 0 var(--space-5);
+  min-width: 0;
+}
+
+.status {
+  min-height: 1.5em;
+  margin: 0 0 var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+.status:empty { display: none; }
+.status.error { color: var(--error); font-weight: 600; }
+
+/* ---------- 10. Key-number cards ---------- */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-6);
+}
+
+.card {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+.card-label {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.card-value {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-number);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+
+.card-note { margin: 0; font-size: var(--fs-caption); line-height: 1.45; color: var(--text-secondary); }
+
+/* ---------- 11. Charts ---------- */
+.charts { margin-bottom: var(--space-6); }
+
+.chart-card {
+  margin: 0 0 var(--space-4);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-4) var(--space-5);
+  min-width: 0;
+}
+
+.chart-title { font-size: var(--fs-h3); margin: 0 0 var(--space-1); }
+.chart-subtitle { margin: 0 0 var(--space-3); font-size: var(--fs-small); color: var(--text-secondary); max-width: var(--measure); }
+.chart-note { margin: 0 0 var(--space-3); font-size: var(--fs-caption); color: var(--text-secondary); max-width: var(--measure); }
+
+.chart-box { position: relative; width: 100%; height: 320px; }
+.chart-box-scatter { height: 380px; }
+.chart-box canvas { max-width: 100%; }
+
+@media (max-width: 760px) {
+  .chart-card { padding: var(--space-3); }
+}
+
+/* ---------- 12. Tables ---------- */
+.table-view { margin-top: var(--space-3); font-size: var(--fs-small); }
+
+.table-view summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 600;
+}
+
+.table-view table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-view th, .table-view td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.table-view th { font-size: var(--fs-caption); font-weight: 700; color: var(--text-secondary); vertical-align: bottom; }
+.table-view td.num, .table-view th.num { text-align: right; }
+
+/* ---------- 13. Controls and buttons ---------- */
+.settings, .filters, .compare-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.settings label, .filters label, .compare-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1 1 10rem;
+  max-width: 16rem;
+  min-width: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.settings label.wide, .filters label.wide, .compare-controls label.wide { flex-basis: 18rem; max-width: 26rem; }
+
+select, input[type="number"], input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  flex: none;
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+select:hover, input[type="number"]:hover, input[type="text"]:hover { border-color: var(--text-secondary); }
+select:disabled, input:disabled { opacity: 0.6; }
+::placeholder { color: var(--text-secondary); opacity: 0.8; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--button-fill-text);
+  background: var(--button-fill);
+  border: 1px solid var(--button-fill);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.button:hover { filter: brightness(1.08); }
+.button-quiet { color: var(--text-primary); background: var(--button-bg); border-color: var(--border); }
+.button-quiet:hover { filter: none; background: var(--surface-sunken); }
+.button:disabled { opacity: 0.5; cursor: default; }
+
+.empty {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  max-width: var(--measure);
+}
+
+/* ---------- 14. Footer ---------- */
+.site-footer {
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+.site-footer .wrap { padding-top: var(--space-5); padding-bottom: var(--space-6); }
+.site-footer p { max-width: var(--measure); margin: 0; }

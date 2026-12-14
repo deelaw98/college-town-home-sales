@@ -171,7 +171,7 @@
   function loadState() {
     Object.keys(DEFAULTS).forEach(function (k) {
       var v = url.get(k);
-      state[k] = v === null ? DEFAULTS[k] : v;
+      state[k] = v === null ? DEFAULTS[k] : (k === "pmin" || k === "pmax" ? window.siteMoney.parse(v) : v);
       var el = $(FIELDS[k]);
       if (el.tagName === "SELECT" && !optionExists(el, state[k])) state[k] = DEFAULTS[k];
     });
@@ -195,7 +195,9 @@
   }
 
   function showState() {
-    Object.keys(FIELDS).forEach(function (k) { $(FIELDS[k]).value = state[k]; });
+    Object.keys(FIELDS).forEach(function (k) {
+      $(FIELDS[k]).value = k === "pmin" || k === "pmax" ? window.siteMoney.format(state[k]) : state[k];
+    });
     syncSlider();
     $("cmp-a").value = compare.a;
     $("cmp-b").value = compare.b;
@@ -656,8 +658,9 @@
     Object.keys(FIELDS).forEach(function (k) {
       var el = $(FIELDS[k]);
       el.disabled = false;
+      if (k === "pmin" || k === "pmax") window.siteMoney.attach(el);
       el.addEventListener(el.tagName === "SELECT" ? "change" : "input", function () {
-        state[k] = el.value;
+        state[k] = k === "pmin" || k === "pmax" ? window.siteMoney.parse(el.value) : el.value;
         if (k === "mmin" || k === "mmax") syncSlider();   // typing moves the slider
         update();
       });

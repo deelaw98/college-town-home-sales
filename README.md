@@ -117,7 +117,16 @@ python3 scripts/check_dashboard.py
 - `answer_key.py` prints the answers to Q1 to Q6, and to Q7 to Q10 for a few example settings, then the before-and-after numbers in Insights. It computes them from `data/college_town_home_sales.sqlite` with SQL, not from the JSON, and lists its rules at the top.
 - `check_dashboard.py` checks that every field in the JSON equals the SQLite value for the same `listing_id`, blanks included. It then recomputes the dashboard figures, the Q1 to Q10 answers, the Explore key numbers for example filters and the map marker positions from the JSON and compares them with the SQLite results. It prints "OK" or lists the differences.
 
+## Page design
+
+- `assets/site.css` starts with the design tokens: a small named color palette with light and dark values, a type scale and a spacing scale. Every other style, chart color and map marker color comes from these tokens, so a color or size is changed in one place.
+- `assets/report.css` styles Q1 to Q10, Insights and Data and methods; `assets/explore.css` styles Explore the sales.
+- `assets/nav.js` runs the sticky section navigation: on a phone the links open from the "Sections" button, and the section being read is marked.
+- `assets/theme.js` runs the light and dark mode button.
+
 ## Tools we used
+
+- **[Source Sans 3](https://fonts.google.com/specimen/Source+Sans+3)** (SIL Open Font License), loaded from Google Fonts: the font for all text.
 
 - **Claude Code on the web:** the AI coding agent that wrote the code, the scripts and the data file.
 - **The Claude chat assistant:** used to plan the work and to check the agent's numbers.
