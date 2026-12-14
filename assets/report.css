@@ -1,0 +1,169 @@
+/* Styles for the Q1 to Q10 report. Base tokens (surfaces, text, borders) are in
+   dashboard.css; every color used here is a CSS variable so dark mode can be
+   switched with the same tokens. */
+
+:root {
+  --font-body: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --accent: #2a78d6;          /* the answer: highlighted bars, lines and rows */
+  --quiet: #b4b3ad;           /* everything else in a chart */
+  --accent-soft: #e3eefb;     /* answer rows in the tables */
+  --label-bg: #e9e8e3;        /* the Q1 to Q10 labels */
+  --link: #1f63b8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: #3987e5;
+    --quiet: #5c5b56;
+    --accent-soft: #1c2c40;
+    --label-bg: #2a2926;
+    --link: #8ab8f0;
+  }
+}
+
+:root[data-theme="dark"] {
+  --accent: #3987e5;
+  --quiet: #5c5b56;
+  --accent-soft: #1c2c40;
+  --label-bg: #2a2926;
+  --link: #8ab8f0;
+}
+
+body { font-family: var(--font-body); font-size: 1.0625rem; }
+
+a { color: var(--link); }
+
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 0.75rem;
+}
+
+.toc a {
+  text-decoration: none;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-card);
+  font-size: 0.9rem;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.toc a:focus-visible, .settings :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.q, .explore {
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem 1.25rem 1rem;
+  margin: 0 0 20px;
+  min-width: 0;
+  scroll-margin-top: 12px;
+}
+
+.q-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 6px;
+  background: var(--label-bg);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.q-label .tag {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.q h2, .explore > h2 {
+  font-size: clamp(1.2rem, 3vw, 1.45rem);
+  line-height: 1.25;
+  margin: 0 0 0.75rem;
+}
+
+.answer {
+  font-size: 1.1rem;
+  line-height: 1.5;
+  margin: 0 0 0.5rem;
+  max-width: 50rem;
+}
+
+.answer strong { font-weight: 700; }
+
+.scope {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin: 0 0 0.9rem;
+  max-width: 50rem;
+}
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 0 0 0.9rem;
+}
+
+.settings label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  flex: 1 1 11rem;
+  max-width: 16rem;
+  min-width: 0;
+}
+
+.settings label.wide { flex-basis: 20rem; max-width: 28rem; }
+
+.settings select, .settings input {
+  font: inherit;
+  font-weight: 400;
+  color: var(--text-primary);
+  background: var(--surface-page);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.45rem 0.6rem;
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  flex: none;   /* dashboard.css gives select a flex-basis, which would set its height here */
+}
+
+.empty {
+  margin: 0 0 0.9rem;
+  padding: 0.8rem 1rem;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  background: var(--surface-page);
+}
+
+.q .chart-box { height: 340px; }
+
+.table-view tr.is-answer td {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.table-view { overflow-x: auto; }
+
+.explore .chart-card { background: var(--surface-page); }
+
+.citation {
+  margin: 1rem 0 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.rules { margin-bottom: 2rem; }

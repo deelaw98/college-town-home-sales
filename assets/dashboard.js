@@ -514,11 +514,11 @@
     status.classList.add("error");
   }
 
-  fetch(DATA_URL)
-    .then(function (response) {
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      return response.json();
-    })
+  // Shares the download started by assets/report.js when that file is loaded.
+  (window.siteDataPromise || fetch(DATA_URL).then(function (response) {
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return response.json();
+  }))
     .then(function (data) {
       fillIntro(data);
       buildDropdown(data);

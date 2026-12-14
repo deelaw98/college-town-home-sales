@@ -261,48 +261,41 @@ def json_answers(data):
                "count_left_out": {k: totals[k] - len(tax.get(k, [])) for k in totals},
                "highest": top(rate), "lowest": top(rate, highest=False)}
 
-    def q7(beds, or_more=False):
-        sel = [r for r in scoped if (r["beds"] >= beds if or_more else r["beds"] == beds)]
-        p = by(sel, "city", price)
+    def clamp(low, high):
+        low, high = max(low, PRICE_MIN), min(high, PRICE_MAX)
+        return [low, high] if low <= high else None
+
+    def q7(beds):
+        p = by([r for r in scoped if r["beds"] == beds], "city", price)
         m = {k: median(v) for k, v in p.items()}
-        return {"median_price": m, "count": {k: len(v) for k, v in p.items()},
-                "cheapest": top(m, highest=False), "dearest": top(m)}
+        return {"beds": beds, "median_price": m, "count": {k: len(v) for k, v in p.items()},
+                "lowest": top(m, highest=False)}
 
     def q8(low, high):
-        low, high = max(low, PRICE_MIN), min(high, PRICE_MAX)
-        tot = {k: len(v) for k, v in by(scoped, "city", price).items()}
-        cnt = {k: 0 for k in tot}
-        for r in scoped:
-            if low <= r["sale_price"] <= high:
-                cnt[r["city"]] += 1
-        share = {k: cnt[k] / tot[k] for k in tot}
-        return {"range": [low, high], "count": cnt, "share": share,
-                "most_sales": top(cnt), "highest_share": top(share)}
+        rng = clamp(low, high)
+        sel = [r for r in rows if rng and rng[0] <= r["sale_price"] <= rng[1]
+               and r["days_on_market"] is not None]
+        d = by(sel, "city", lambda r: r["days_on_market"])
+        m = {k: median(v) for k, v in d.items()}
+        return {"range": rng, "median_dom": m, "count": {k: len(v) for k, v in d.items()},
+                "shortest": top(m, highest=False)}
 
     def q9(city, year):
-        sel = [r for r in rows if r["city"] == city and r["sale_date"]
-               and r["sale_date"][:4] == str(year)]
         per = {f"{n:02d}": 0 for n in range(1, 13)}
-        for r in sel:
-            per[r["sale_date"][5:7]] += 1
-        return {"city": city, "year": int(year), "sales_per_month": per, "total": len(sel),
-                "busiest_month": top(per) if sel else [],
-                "median_price": median([r["sale_price"] for r in sel]) if sel else None}
+        for r in rows:
+            if r["city"] == city and r["sale_date"] and r["sale_date"][:4] == str(year):
+                per[r["sale_date"][5:7]] += 1
+        total = sum(per.values())
+        return {"city": city, "year": int(year), "sales_per_month": per, "total": total,
+                "busiest_month": top(per) if total else []}
 
     def q10(university, max_budget, min_beds):
-        area = [r for r in scoped if r["university"] == university]
-        sel = [r for r in area if r["sale_price"] <= max_budget and r["beds"] >= min_beds]
-        dom = [r["days_on_market"] for r in sel if r["days_on_market"] is not None]
-        per = {}
-        for r in sel:
-            per[r["city"]] = per.get(r["city"], 0) + 1
+        rng = clamp(PRICE_MIN, max_budget)
+        miles = [r["miles_to_campus"] for r in rows if rng and r["university"] == university
+                 and rng[0] <= r["sale_price"] <= rng[1] and r["beds"] >= min_beds]
         return {"university": university, "max_budget": max_budget, "min_beds": min_beds,
-                "count": len(sel), "area_total": len(area),
-                "share": len(sel) / len(area) if area else None,
-                "median_price": median([r["sale_price"] for r in sel]) if sel else None,
-                "median_miles": median([r["miles_to_campus"] for r in sel]) if sel else None,
-                "median_dom": median(dom) if dom else None, "dom_count": len(dom),
-                "count_per_city": dict(sorted(per.items()))}
+                "budget_used": rng[1] if rng else None, "count": len(miles),
+                "median_miles": median(miles) if miles else None}
 
     fns = {"q7": q7, "q8": q8, "q9": q9, "q10": q10}
     for q, settings in answer_key.EXAMPLES.items():
