@@ -19,7 +19,22 @@
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
     "August", "September", "October", "November", "December"];
 
-  // One download, shared with assets/dashboard.js (the Explore section).
+  // Settings live in the page address (?q7b=3&...) so a copied link restores
+  // the same view. Shared with assets/explore.js.
+  window.siteUrl = window.siteUrl || {
+    get: function (key) { return new URLSearchParams(window.location.search).get(key); },
+    set: function (pairs) {
+      var url = new URL(window.location.href);
+      Object.keys(pairs).forEach(function (k) {
+        var v = pairs[k];
+        if (v === null || v === undefined || v === "") url.searchParams.delete(k);
+        else url.searchParams.set(k, v);
+      });
+      window.history.replaceState(null, "", url);
+    }
+  };
+
+  // One download, shared with assets/explore.js (the Explore section).
   window.siteDataPromise = window.siteDataPromise || fetch(DATA_URL).then(function (r) {
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
@@ -40,6 +55,8 @@
     "University of Wisconsin-Madison": "Wisconsin"
   };
   function shortName(u) { return SHORT[u] || u; }
+
+  var siteUrl = window.siteUrl;
 
   // ---------- Formatting ----------
   var intFmt = new Intl.NumberFormat("en-US");
@@ -307,6 +324,27 @@
     var mn = mapValues(p, mean), md = mapValues(p, median);
     var gap = mapValues(p, function (_, k) { return (mn[k] - md[k]) / md[k]; });
     a.q2 = { mean_price: mn, median_price: md, gap: gap, count: lengths(p), largest_gap: ties(gap, true) };
+    // What causes the largest gap: its single highest sale, and its sales over
+    // $5,000,000 (the same figures as "cause" in scripts/answer_key.py).
+    if (a.q2.largest_gap.length) {
+      var gc = a.q2.largest_gap[0];
+      var ps = p[gc].slice().sort(function (x, y) { return x - y; });
+      var rest = ps.slice(0, -1), topPrice = ps[ps.length - 1];
+      var kept = ps.filter(function (x) { return x <= PRICE_MAX; });
+      var gapRest = (mean(rest) - median(rest)) / median(rest);
+      var others = {};
+      Object.keys(gap).forEach(function (k) { others[k] = k === gc ? gapRest : gap[k]; });
+      a.q2.cause = {
+        city: gc, top_price: topPrice, top_share_of_total: topPrice / ps.reduce(function (t, x) { return t + x; }, 0),
+        is_dataset_max: topPrice === rows.reduce(function (mx, r) { return Math.max(mx, r.price); }, 0),
+        mean_without_top: mean(rest), median_without_top: median(rest), gap_without_top: gapRest,
+        mean_raised_by_top: mn[gc] - mean(rest),
+        over_scope_prices: ps.filter(function (x) { return x > PRICE_MAX; }).reverse(),
+        mean_without_over_scope: mean(kept),
+        gap_without_over_scope: (mean(kept) - median(kept)) / median(kept),
+        largest_without_top: ties(others, true)
+      };
+    }
 
     var ms = mapValues(groupBy(scoped, "city", price), mean);
     var ra = rank(mn), rs = rank(ms);
@@ -376,7 +414,7 @@
     setAnswer("q2", listJoin(top.map(b)) + (top.length > 1 ? " tie: their" : ": its") +
       " mean sale price, " + b(money(q.mean_price[top[0]])) + ", is " + b(pct1(q.gap[top[0]] * 100)) +
       " above the median, " + b(money(q.median_price[top[0]])) + ", across all " +
-      count(q.count[top[0]], "sale", "sales") + ". A few very high prices pull a mean up but barely move a median.");
+      count(q.count[top[0]], "sale", "sales") + ". " + causeText(q));
     $("q2-scope").textContent = "All rows: " + count(n.total, "sale", "sales") + ", including the prices the price scope leaves out. Gap = (mean − median) ÷ median.";
     order = byValue(q.gap, true);
     drawBars("q2", {
@@ -420,7 +458,7 @@
     var areaText = function (u) {
       return b(u) + " (" + signedPct1(q.pct_change[u]) + ", " + money(q.median_2024[u]) + " to " + money(q.median_2025[u]) + ")";
     };
-    setAnswer("q4", listJoin(q.largest.map(function (u) { return b(u); })) + " had the largest change: its median sale price rose " +
+    setAnswer("q4", listJoin(q.largest.map(function (u) { return b(u); })) + " had the largest increase: its median sale price rose " +
       b(pct1(q.pct_change[q.largest[0]])) + ", from " + b(money(q.median_2024[q.largest[0]])) + " in 2024 to " +
       b(money(q.median_2025[q.largest[0]])) + " in 2025. " +
       (q.decreases.length ? "The median fell in " + count(q.decreases.length, "area", "areas") + ": " + listJoin(q.decreases.map(areaText)) + "." :
@@ -743,24 +781,59 @@
   function buildSettings() {
     var beds = $("q7-beds");
     info.beds.forEach(function (n) { option(beds, n, count(n, "bedroom", "bedrooms")); });
-    beds.value = "3";
+    beds.value = pick(beds, siteUrl.get("q7b"), "3");
     var city = $("q9-city");
     info.cities.forEach(function (c) { option(city, c, c); });
-    city.value = "Champaign, IL";
+    city.value = pick(city, siteUrl.get("q9c"), "Champaign, IL");
     var year = $("q9-year");
     info.years.forEach(function (y) { option(year, y, y); });
-    year.value = "2025";
+    year.value = pick(year, siteUrl.get("q9y"), "2025");
     var campus = $("q10-campus");
     info.universities.forEach(function (u) { option(campus, u, u); });
-    campus.value = "University of Illinois Urbana-Champaign";
+    campus.value = pick(campus, siteUrl.get("q10c"), "University of Illinois Urbana-Champaign");
+    [["q8-min", "q8min"], ["q8-max", "q8max"], ["q10-budget", "q10b"], ["q10-beds", "q10beds"]].forEach(function (pair) {
+      var v = siteUrl.get(pair[1]);
+      if (v !== null) $(pair[0]).value = v;   // "" (an empty box) is kept as empty
+    });
 
     [["q7-beds", renderQ7], ["q8-min", renderQ8], ["q8-max", renderQ8], ["q9-city", renderQ9],
       ["q9-year", renderQ9], ["q10-campus", renderQ10], ["q10-budget", renderQ10], ["q10-beds", renderQ10]]
       .forEach(function (pair) {
         var el = $(pair[0]);
         el.disabled = false;
-        el.addEventListener(el.tagName === "SELECT" ? "change" : "input", pair[1]);
+        el.addEventListener(el.tagName === "SELECT" ? "change" : "input", function () {
+          saveSettings();
+          pair[1]();
+        });
       });
+  }
+
+  // A value from the address is used only if the list offers it.
+  function pick(select, value, fallback) {
+    return value !== null && Array.prototype.some.call(select.options, function (o) { return o.value === value; }) ? value : fallback;
+  }
+
+  // Saves every Q7 to Q10 setting in the address. An empty number box is saved
+  // as an empty value, so a link keeps "no limit" rather than the default.
+  function saveSettings() {
+    siteUrl.set({
+      q7b: $("q7-beds").value, q9c: $("q9-city").value, q9y: $("q9-year").value, q10c: $("q10-campus").value
+    });
+    var url = new URL(window.location.href);
+    [["q8-min", "q8min"], ["q8-max", "q8max"], ["q10-budget", "q10b"], ["q10-beds", "q10beds"]].forEach(function (pair) {
+      url.searchParams.set(pair[1], $(pair[0]).value);
+    });
+    window.history.replaceState(null, "", url);
+  }
+
+  function causeText(q) {
+    var cz = q.cause;
+    if (!cz) return "";
+    var next = cz.largest_without_top.filter(function (k) { return k !== cz.city; });
+    return "The cause is one sale at " + b(money(cz.top_price)) + (cz.is_dataset_max ? ", the highest price in the whole dataset" : "") +
+      ". On its own it is " + pct1(cz.top_share_of_total * 100) + " of " + esc(cz.city) + "'s total sale value and raises the mean by " +
+      b(money(cz.mean_raised_by_top)) + ". Without it the gap would be " + pct1(cz.gap_without_top * 100) +
+      (next.length ? ", and " + listJoin(next.map(esc)) + " (" + pct1(q.gap[next[0]] * 100) + ") would have the largest gap." : ".");
   }
 
   function fillMethods(a) {

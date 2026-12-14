@@ -227,6 +227,22 @@ def json_answers(data):
     gap = {k: (mn[k] - md[k]) / md[k] for k in p}
     a["q2"] = {"mean_price": mn, "median_price": md, "gap": gap,
                "count": {k: len(v) for k, v in p.items()}, "largest_gap": top(gap)}
+    if a["q2"]["largest_gap"]:
+        c = a["q2"]["largest_gap"][0]
+        ps = sorted(p[c])
+        rest, topp = ps[:-1], ps[-1]
+        kept = [x for x in ps if x <= PRICE_MAX]
+        g_rest = (mean(rest) - median(rest)) / median(rest)
+        a["q2"]["cause"] = {
+            "city": c, "top_price": topp, "top_share_of_total": topp / sum(ps),
+            "is_dataset_max": topp == max(r["sale_price"] for r in rows),
+            "mean_without_top": mean(rest), "median_without_top": median(rest),
+            "gap_without_top": g_rest, "mean_raised_by_top": mn[c] - mean(rest),
+            "over_scope_prices": sorted([x for x in ps if x > PRICE_MAX], reverse=True),
+            "mean_without_over_scope": mean(kept),
+            "gap_without_over_scope": (mean(kept) - median(kept)) / median(kept),
+            "largest_without_top": top(dict({k: g for k, g in gap.items() if k != c}, **{c: g_rest})),
+        }
 
     ms = {k: mean(v) for k, v in by(scoped, "city", price).items()}
     ra, rs = rank(mn), rank(ms)
@@ -300,6 +316,49 @@ def json_answers(data):
     fns = {"q7": q7, "q8": q8, "q9": q9, "q10": q10}
     for q, settings in answer_key.EXAMPLES.items():
         a[q] = [fns[q](**s) for s in settings]
+
+    feature = {"garage": lambda r: None if r["garage_spaces"] is None else r["garage_spaces"] >= 1,
+               "basement": lambda r: None if r["has_basement"] is None else r["has_basement"] == 1,
+               "fireplace": lambda r: None if r["has_fireplace"] is None else r["has_fireplace"] == 1}
+    wanted = {"yes": True, "no": False, "unknown": None}
+
+    def explore(area=None, year=None, beds=None, price_min=None, price_max=None,
+                miles_min=None, miles_max=None, garage="any", basement="any", fireplace="any"):
+        lo = max(PRICE_MIN, PRICE_MIN if price_min is None else price_min)
+        hi = min(PRICE_MAX, PRICE_MAX if price_max is None else price_max)
+        settings = {"garage": garage, "basement": basement, "fireplace": fireplace}
+
+        def keep(r):
+            if not lo <= r["sale_price"] <= hi:
+                return False
+            if area and r["university" if area.startswith("u:") else "city"] != area[2:]:
+                return False
+            if year and not (r["sale_date"] and r["sale_date"][:4] == str(year)):
+                return False
+            if beds is not None and not (r["beds"] >= 6 if beds == "6+" else r["beds"] == int(beds)):
+                return False
+            if miles_min is not None and r["miles_to_campus"] < miles_min:
+                return False
+            if miles_max is not None and r["miles_to_campus"] > miles_max:
+                return False
+            return all(v == "any" or feature[k](r) is wanted[v] for k, v in settings.items())
+
+        def summary(rs):
+            dom = [r["days_on_market"] for r in rs if r["days_on_market"] is not None]
+            return {"sales": len(rs),
+                    "median_price": median([r["sale_price"] for r in rs]) if rs else None,
+                    "median_dom": median(dom) if dom else None, "dom_count": len(dom),
+                    "median_miles": median([r["miles_to_campus"] for r in rs]) if rs else None}
+
+        sel = [r for r in rows if keep(r)]
+        out = summary(sel)
+        out["per_city"] = {k: summary(v) for k, v in by(sel, "city", lambda r: r).items()}
+        return out
+
+    a["explore"] = [explore(**f) for f in answer_key.EXPLORE_EXAMPLES]
+    a["city_locations"] = {k: [median(by(rows, "city", lambda r: r["latitude"])[k]),
+                               median(by(rows, "city", lambda r: r["longitude"])[k])]
+                           for k in by(rows, "city", price)}
     return a
 
 
