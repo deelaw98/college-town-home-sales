@@ -6,12 +6,18 @@ data/college_town_home_sales.sqlite with SQL (dates handled by SQLite's
 julianday, not Python), and compares the two for "All" and for each campus.
 It exits with an error if anything differs.
 
+It also checks that every stored field (blanks included) equals the SQLite
+value for the same listing_id, and recomputes the answers to Q1 to Q10 from
+the JSON with plain Python, comparing them with scripts/answer_key.py, which
+computes them from SQLite with SQL.
+
 Rules checked (the same ones the page will use):
   - price figures keep sale_price from 10,000 to 5,000,000 inclusive
   - days on market = contract_date - list_date, rows missing either are skipped
   - sales per month uses sale_date; rows without one are skipped
   - every listing_id is kept; nothing is deduplicated by address
-  - medians only, never averages
+  - medians, except where a question asks for a mean (Q2, Q3)
+  - Q1 to Q10 follow the rules listed in scripts/answer_key.py
 
 Run from the repository root, with Python 3 and no extra packages:
     python3 scripts/check_dashboard.py
@@ -22,6 +28,9 @@ import sqlite3
 import sys
 from pathlib import Path
 from statistics import median
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import answer_key  # noqa: E402  (scripts/answer_key.py, the SQLite answers)
 
 ROOT = Path(__file__).resolve().parent.parent
 SQLITE = ROOT / "data" / "college_town_home_sales.sqlite"
@@ -121,6 +130,207 @@ def figures_from_json(data, university=None):
     return f
 
 
+# ---------- Every stored field matches SQLite, blanks included ----------
+
+# JSON column -> SQL expression giving the same value for that listing_id.
+FIELD_SQL = {
+    "sale_price": "sale_price",
+    "sale_date": "sale_date",
+    "days_on_market": "CASE WHEN list_date IS NOT NULL AND contract_date IS NOT NULL "
+                      "THEN CAST(julianday(contract_date) - julianday(list_date) AS INTEGER) END",
+    "beds": "beds",
+    "year_built": "year_built",
+    "miles_to_campus": "miles_to_campus",
+    "latitude": "latitude",
+    "longitude": "longitude",
+    "tax_annual_amount": "tax_annual_amount",
+    "has_garage": "has_garage",
+    "garage_spaces": "garage_spaces",
+    "has_basement": "has_basement",
+    "has_fireplace": "has_fireplace",
+    "sale_month": "substr(sale_date, 1, 7)",
+}
+
+
+def check_fields(con, data):
+    c = data["columns"]
+    pos = {lid: i for i, lid in enumerate(c["listing_id"])}
+    for name, expr in FIELD_SQL.items():
+        diffs = 0
+        for lid, value in con.execute(f"SELECT listing_id, {expr} FROM home_sales"):
+            if c[name][pos[lid]] != value:  # None == None; 4279 == 4279.0
+                diffs += 1
+        check(f"field {name}: rows that differ", 0, diffs)
+    city_sql = dict(con.execute("SELECT listing_id, city || ', ' || state FROM home_sales"))
+    uni_sql = dict(con.execute("SELECT listing_id, university FROM home_sales"))
+    check("field city/state: rows that differ", 0, sum(
+        1 for lid, i in pos.items() if data["cities"][c["city"][i]] != city_sql[lid]
+        or "{city}, {state}".format(**data["city_info"][c["city"][i]]) != city_sql[lid]))
+    check("field university: rows that differ", 0, sum(
+        1 for lid, i in pos.items() if data["universities"][c["university"][i]] != uni_sql[lid]))
+
+
+# ---------- Q1 to Q10 recomputed from the JSON, without SQL ----------
+
+def json_rows(data):
+    """The JSON as a list of dicts, one per row, with city and area as names."""
+    c = data["columns"]
+    keys = list(c)
+    rows = []
+    for i in range(data["row_count"]):
+        r = {k: c[k][i] for k in keys}
+        r["city"] = data["cities"][r["city"]]
+        r["university"] = data["universities"][r["university"]]
+        rows.append(r)
+    return rows
+
+
+def in_scope(r):
+    return PRICE_MIN <= r["sale_price"] <= PRICE_MAX
+
+
+def by(rows, key, value):
+    out = {}
+    for r in rows:
+        out.setdefault(r[key], []).append(value(r))
+    return dict(sorted(out.items()))
+
+
+def top(values, highest=True):
+    if not values:
+        return []
+    best = (max if highest else min)(values.values())
+    return sorted(k for k, v in values.items() if v == best)
+
+
+def rank(values):
+    return {k: 1 + sum(1 for w in values.values() if w > v) for k, v in values.items()}
+
+
+def mean(xs):
+    return sum(xs) / len(xs)
+
+
+def json_answers(data):
+    rows = json_rows(data)
+    scoped = [r for r in rows if in_scope(r)]
+    price = lambda r: r["sale_price"]
+    a = {}
+
+    p = by(scoped, "city", price)
+    m = {k: median(v) for k, v in p.items()}
+    a["q1"] = {"median_price": m, "count": {k: len(v) for k, v in p.items()}, "highest": top(m)}
+
+    p = by(rows, "city", price)
+    mn = {k: mean(v) for k, v in p.items()}
+    md = {k: median(v) for k, v in p.items()}
+    gap = {k: (mn[k] - md[k]) / md[k] for k in p}
+    a["q2"] = {"mean_price": mn, "median_price": md, "gap": gap,
+               "count": {k: len(v) for k, v in p.items()}, "largest_gap": top(gap)}
+
+    ms = {k: mean(v) for k, v in by(scoped, "city", price).items()}
+    ra, rs = rank(mn), rank(ms)
+    a["q3"] = {"mean_all_rows": mn, "mean_price_scope": ms, "rank_all_rows": ra,
+               "rank_price_scope": rs,
+               "changes": {k: ra[k] - rs[k] for k in sorted(ra) if ra[k] != rs[k]}}
+
+    q4 = {}
+    for year in ("2024", "2025"):
+        p = by([r for r in scoped if r["sale_date"] and r["sale_date"][:4] == year],
+               "university", price)
+        q4["median_" + year] = {k: median(v) for k, v in p.items()}
+        q4["count_" + year] = {k: len(v) for k, v in p.items()}
+    areas = sorted(set(q4["median_2024"]) & set(q4["median_2025"]))
+    pct = {k: (q4["median_2025"][k] - q4["median_2024"][k]) / q4["median_2024"][k] * 100 for k in areas}
+    q4.update({"pct_change": pct, "largest": top(pct), "decreases": [k for k in areas if pct[k] < 0]})
+    a["q4"] = q4
+
+    d = by([r for r in scoped if r["days_on_market"] is not None], "university",
+           lambda r: r["days_on_market"])
+    m = {k: median(v) for k, v in d.items()}
+    a["q5"] = {"median_dom": m, "count": {k: len(v) for k, v in d.items()},
+               "slowest": top(m), "fastest": top(m, highest=False)}
+
+    ok = [r for r in scoped if r["tax_annual_amount"] is not None
+          and 0 < r["tax_annual_amount"] < 0.1 * r["sale_price"]]
+    tax = by(ok, "university", lambda r: r["tax_annual_amount"])
+    pr = by(ok, "university", price)
+    rate = {k: sum(tax[k]) / sum(pr[k]) for k in tax}
+    totals = {k: len(v) for k, v in by(scoped, "university", price).items()}
+    a["q6"] = {"tax_rate": rate, "count_used": {k: len(v) for k, v in tax.items()},
+               "count_left_out": {k: totals[k] - len(tax.get(k, [])) for k in totals},
+               "highest": top(rate), "lowest": top(rate, highest=False)}
+
+    def q7(beds, or_more=False):
+        sel = [r for r in scoped if (r["beds"] >= beds if or_more else r["beds"] == beds)]
+        p = by(sel, "city", price)
+        m = {k: median(v) for k, v in p.items()}
+        return {"median_price": m, "count": {k: len(v) for k, v in p.items()},
+                "cheapest": top(m, highest=False), "dearest": top(m)}
+
+    def q8(low, high):
+        low, high = max(low, PRICE_MIN), min(high, PRICE_MAX)
+        tot = {k: len(v) for k, v in by(scoped, "city", price).items()}
+        cnt = {k: 0 for k in tot}
+        for r in scoped:
+            if low <= r["sale_price"] <= high:
+                cnt[r["city"]] += 1
+        share = {k: cnt[k] / tot[k] for k in tot}
+        return {"range": [low, high], "count": cnt, "share": share,
+                "most_sales": top(cnt), "highest_share": top(share)}
+
+    def q9(city, year):
+        sel = [r for r in rows if r["city"] == city and r["sale_date"]
+               and r["sale_date"][:4] == str(year)]
+        per = {f"{n:02d}": 0 for n in range(1, 13)}
+        for r in sel:
+            per[r["sale_date"][5:7]] += 1
+        return {"city": city, "year": int(year), "sales_per_month": per, "total": len(sel),
+                "busiest_month": top(per) if sel else [],
+                "median_price": median([r["sale_price"] for r in sel]) if sel else None}
+
+    def q10(university, max_budget, min_beds):
+        area = [r for r in scoped if r["university"] == university]
+        sel = [r for r in area if r["sale_price"] <= max_budget and r["beds"] >= min_beds]
+        dom = [r["days_on_market"] for r in sel if r["days_on_market"] is not None]
+        per = {}
+        for r in sel:
+            per[r["city"]] = per.get(r["city"], 0) + 1
+        return {"university": university, "max_budget": max_budget, "min_beds": min_beds,
+                "count": len(sel), "area_total": len(area),
+                "share": len(sel) / len(area) if area else None,
+                "median_price": median([r["sale_price"] for r in sel]) if sel else None,
+                "median_miles": median([r["miles_to_campus"] for r in sel]) if sel else None,
+                "median_dom": median(dom) if dom else None, "dom_count": len(dom),
+                "count_per_city": dict(sorted(per.items()))}
+
+    fns = {"q7": q7, "q8": q8, "q9": q9, "q10": q10}
+    for q, settings in answer_key.EXAMPLES.items():
+        a[q] = [fns[q](**s) for s in settings]
+    return a
+
+
+def compare(label, expected, actual):
+    """Compare two answers; floats may differ by rounding in the last digits."""
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        if sorted(expected) != sorted(actual):
+            failures.append(f"{label}: keys differ: answer_key {sorted(expected)} != JSON {sorted(actual)}")
+            return
+        for k in expected:
+            compare(f"{label}/{k}", expected[k], actual[k])
+    elif isinstance(expected, list) and isinstance(actual, list):
+        if len(expected) != len(actual):
+            failures.append(f"{label}: answer_key {expected!r} != JSON {actual!r}")
+            return
+        for i, (e, g) in enumerate(zip(expected, actual)):
+            compare(f"{label}[{i}]", e, g)
+    elif isinstance(expected, float) or isinstance(actual, float):
+        if expected is None or actual is None or abs(expected - actual) > 1e-9 * max(1, abs(expected)):
+            failures.append(f"{label}: answer_key {expected!r} != JSON {actual!r}")
+    elif expected != actual:
+        failures.append(f"{label}: answer_key {expected!r} != JSON {actual!r}")
+
+
 def main():
     con = sqlite3.connect(f"file:{SQLITE}?mode=ro", uri=True)
     data = json.loads(JSON_FILE.read_text(encoding="utf-8"))
@@ -133,6 +343,8 @@ def main():
     check("row_count", len(sql_ids), data["row_count"])
     for name, values in data["columns"].items():
         check(f"length of column {name}", data["row_count"], len(values))
+
+    check_fields(con, data)
 
     unis = [r[0] for r in con.execute("SELECT DISTINCT university FROM home_sales ORDER BY 1")]
     check("universities", unis, data["universities"])
@@ -149,12 +361,21 @@ def main():
               f"{exp['median_price']:>9} {exp['dom_rows']:>6} {exp['dom_skipped']:>5} "
               f"{exp['median_dom']:>6} {exp['median_miles']:>5} {exp['no_sale_date']:>4}")
 
+    # Q1 to Q10: answer_key.py (SQLite + SQL) against the JSON (Python only).
+    expected = answer_key.all_answers(con)
+    got = json_answers(data)
+    for q in expected:
+        before = len(failures)
+        compare(q.upper(), expected[q], got[q])
+        print(f"{q.upper():>4}: {'matches' if len(failures) == before else 'DIFFERS'}")
+
     if failures:
         print(f"\nFAILED: {len(failures)} difference(s)")
         for line in failures[:50]:
             print("  " + line)
         sys.exit(1)
-    print("\nOK: every figure matches between SQLite and data/dashboard_data.json")
+    print("\nOK: every field, dashboard figure and Q1-Q10 answer matches between "
+          "SQLite (answer_key.py) and data/dashboard_data.json")
 
 
 if __name__ == "__main__":
