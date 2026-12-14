@@ -359,6 +359,32 @@ def json_answers(data):
     a["city_locations"] = {k: [median(by(rows, "city", lambda r: r["latitude"])[k]),
                                median(by(rows, "city", lambda r: r["longitude"])[k])]
                            for k in by(rows, "city", price)}
+
+    # Insights, part 1: all rows versus the price rule.
+    def stats(ps):
+        return {"count": len(ps), "mean": mean(ps), "median": median(ps)}
+    allp = [r["sale_price"] for r in rows]
+    c = a["q2"]["largest_gap"][0]
+    md_s = {k: median(v) for k, v in by(scoped, "city", price).items()}
+    gap_s = {k: (ms[k] - md_s[k]) / md_s[k] for k in ms}
+    cz = a["q2"]["cause"]
+    a["insights"] = {
+        "excluded": {"total": sum(1 for x in allp if not PRICE_MIN <= x <= PRICE_MAX),
+                     "under": sum(1 for x in allp if x < PRICE_MIN),
+                     "under_1000": sum(1 for x in allp if x < 1000),
+                     "zero": sum(1 for x in allp if x == 0),
+                     "over": sum(1 for x in allp if x > PRICE_MAX), "max_price": max(allp)},
+        "overall": {"all_rows": stats(allp), "price_rule": stats([r["sale_price"] for r in scoped])},
+        "city": c,
+        "city_all_rows": dict(stats(by(rows, "city", price)[c]), gap=gap[c]),
+        "city_price_rule": dict(stats(by(scoped, "city", price)[c]), gap=gap_s[c]),
+        "top_sale": {"price": cz["top_price"], "mean_raised_by": cz["mean_raised_by_top"],
+                     "gap_without": cz["gap_without_top"], "largest_gap_without": cz["largest_without_top"]},
+        "largest_gap_price_rule": top(gap_s),
+        "largest_gap_price_rule_value": max(gap_s.values()),
+        "rank_changes": {k: [ra[k], rs[k]] for k in a["q3"]["changes"]},
+        "mean_by_city": {k: [mn[k], ms[k]] for k in sorted(mn)},
+    }
     return a
 
 

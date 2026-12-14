@@ -4,9 +4,11 @@
 
 The dashboard answers one question: **around which university campus do homes cost the least, sell the fastest and sit closest to campus?** It is for anyone comparing college towns as a place to buy, such as a student, a family with a student, or a faculty or staff member about to move. It covers 35,442 completed home sales around 11 university campuses in 18 cities, which closed between March 2023 and March 2026.
 
-The page has two parts.
+The page has three parts, plus a **light and dark mode button** in the header. The page starts in the visitor's system setting, and the button's choice is remembered in that browser.
 
 **Q1 to Q10** answer ten fixed questions about price, speed of sale, taxes and distance. Q1 to Q6 never change. Q7 to Q10 each have their own settings.
+
+**Insights** explains how the price rule changes the results, with before-and-after numbers, a table and a chart, and describes what it was like to build the site with a coding agent.
 
 **Explore the sales** lets you filter the sales yourself. It never changes Q1 to Q10.
 
@@ -112,7 +114,7 @@ python3 scripts/check_dashboard.py
 ```
 
 - `build_dashboard_data.py` rewrites `data/dashboard_data.json` from the CSV.
-- `answer_key.py` prints the answers to Q1 to Q6, and to Q7 to Q10 for a few example settings. It computes them from `data/college_town_home_sales.sqlite` with SQL, not from the JSON, and lists its rules at the top.
+- `answer_key.py` prints the answers to Q1 to Q6, and to Q7 to Q10 for a few example settings, then the before-and-after numbers in Insights. It computes them from `data/college_town_home_sales.sqlite` with SQL, not from the JSON, and lists its rules at the top.
 - `check_dashboard.py` checks that every field in the JSON equals the SQLite value for the same `listing_id`, blanks included. It then recomputes the dashboard figures, the Q1 to Q10 answers, the Explore key numbers for example filters and the map marker positions from the JSON and compares them with the SQLite results. It prints "OK" or lists the differences.
 
 ## Tools we used
@@ -121,7 +123,7 @@ python3 scripts/check_dashboard.py
 - **The Claude chat assistant:** used to plan the work and to check the agent's numbers.
 - **[Chart.js](https://www.chartjs.org/) 4.4.1** (MIT License), loaded from cdnjs: draws the charts.
 - **[Leaflet](https://leafletjs.com/) 1.9.4** (BSD-2-Clause License), loaded from cdnjs: draws the map.
-- **Map tiles:** [CARTO](https://carto.com/attributions) basemaps (light and dark), with map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+- **Map tiles:** the standard [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles (© OpenStreetMap contributors). No API key is needed. In dark mode a CSS filter darkens the tiles; the markers are not filtered.
 - **Python 3 standard library:** runs `scripts/build_dashboard_data.py` and `scripts/check_dashboard.py`, with no extra packages.
 - **SQLite:** `scripts/check_dashboard.py` uses it to recompute every figure from `data/college_town_home_sales.sqlite`, as a second check.
 - **GitHub Pages with GitHub Actions:** `.github/workflows/pages.yml` publishes the site each time `main` is pushed.

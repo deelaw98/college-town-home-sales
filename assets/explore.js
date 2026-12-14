@@ -263,28 +263,9 @@
   // ---------- Map ----------
   var map = null, markers = {}, tiles = null;
 
-  function isDark() {
-    var t = document.documentElement.getAttribute("data-theme");
-    if (t === "dark") return true;
-    if (t === "light") return false;
-    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  }
-
-  // CARTO basemaps: a light and a dark style, both readable, with the
-  // attribution OpenStreetMap and CARTO require.
-  function setTiles() {
-    if (!map) return;
-    var style = isDark() ? "dark_all" : "light_all";
-    if (tiles && tiles.options.cartoStyle === style) return;
-    if (tiles) map.removeLayer(tiles);
-    tiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/" + style + "/{z}/{x}/{y}{r}.png", {
-      cartoStyle: style,
-      subdomains: "abcd",
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-    }).addTo(map);
-  }
-
+  // Standard OpenStreetMap tiles: no API key, with the required attribution.
+  // Dark mode darkens the tile pane only, with a CSS filter (see
+  // explore.css), so the markers keep their own colors.
   function buildMap() {
     if (typeof window.L === "undefined") {
       $("map").classList.add("map-missing");
@@ -292,7 +273,10 @@
       return;
     }
     map = L.map("map", { scrollWheelZoom: false, worldCopyJump: false });
-    setTiles();
+    tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
     var bounds = [];
     info.cities.forEach(function (city) {
       var loc = info.location[city];
@@ -303,32 +287,31 @@
       markers[city] = m;
     });
     map.fitBounds(bounds, { padding: [24, 24] });
-    if (window.matchMedia) {
-      var mq = window.matchMedia("(prefers-color-scheme: dark)");
-      if (mq.addEventListener) mq.addEventListener("change", function () { setTiles(); styleMarkers(lastResult); });
-    }
-    new MutationObserver(function () { setTiles(); styleMarkers(lastResult); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
 
+  // Markers: accent fill with a contrasting ring; the selected city is larger,
+  // with a thicker ring and its own color; a city with no matching sales is
+  // grey. Colors come from CSS variables, so they follow the theme.
   function styleMarkers(result) {
     if (!map || !result) return;
     var selected = state.area.indexOf("c:") === 0 ? state.area.slice(2) : null;
-    var accent = cssVar("--accent"), quiet = cssVar("--quiet"), ring = cssVar("--surface-card");
+    var accent = cssVar("--marker"), quiet = cssVar("--marker-empty"), ring = cssVar("--marker-ring"),
+      picked = cssVar("--marker-selected");
     Object.keys(markers).forEach(function (city) {
       var n = result.cityCounts[city] || 0;
-      var on = selected ? city === selected : n > 0;
+      var isSel = city === selected;
       markers[city].setStyle({
-        color: ring, fillColor: on ? accent : quiet, fillOpacity: on ? 0.95 : 0.6,
-        radius: city === selected ? 11 : 8
+        color: ring, weight: isSel ? 3 : 2, opacity: 1,
+        fillColor: isSel ? picked : n > 0 ? accent : quiet, fillOpacity: 1,
+        radius: isSel ? 12 : 8
       });
       markers[city].unbindTooltip();
-      markers[city].bindTooltip(city + ": " + count(n, "sale", "sales") + " with the current filters" +
-        (city === selected ? " (selected; click again to show all cities)" : ""));
-      if (city === selected) markers[city].bringToFront();
+      markers[city].bindTooltip(city + ": " + count(n, "sale", "sales") + " with the other filters" +
+        (isSel ? " (selected; click again to show all cities)" : ""));
+      if (isSel) markers[city].bringToFront();
     });
     $("map-reset").hidden = !selected;
-    $("map-note").textContent = selected ? "Showing " + selected + " only." :
+    $("map-note").textContent = selected ? "Showing " + selected + " only (the large marker)." :
       "Click a city's marker to filter to that city. The Campus area or city list does the same.";
   }
 
@@ -617,8 +600,11 @@
   function update() {
     var f = currentFilter(false);
     var result = compute(f);
+    // The markers count each city's sales with every filter except the city
+    // or campus choice, so the other cities stay visible while one is selected.
+    var markerResult = f.area ? compute(currentFilter(true)) : result;
     result.cityCounts = {};
-    Object.keys(result.per_city).forEach(function (c) { result.cityCounts[c] = result.per_city[c].sales; });
+    Object.keys(markerResult.per_city).forEach(function (c) { result.cityCounts[c] = markerResult.per_city[c].sales; });
     lastResult = result;
     window.siteExplore.result = {
       sales: result.sales, median_price: result.median_price, median_dom: result.median_dom,
@@ -717,6 +703,12 @@
     buildMap();
     update();
     $("explore-status").textContent = "";
+    // Charts and markers take their colors from CSS variables: redraw them
+    // when the theme changes.
+    window.addEventListener("site-theme-change", function () {
+      if (lastResult) update();
+      document.documentElement.dataset.exploreTheme = window.siteTheme();
+    });
     document.documentElement.dataset.exploreReady = "true";
   }).catch(function (err) {
     if (window.console) console.error(err);
