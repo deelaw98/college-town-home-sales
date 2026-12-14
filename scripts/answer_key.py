@@ -6,7 +6,10 @@ loads), so scripts/check_dashboard.py can compare the two.
 Rules (the same ones the site uses):
   - Price scope: sale_price from $10,000 to $5,000,000, both ends included.
     Every question uses it except Q2, Q3 and Q9, which use all rows
-    (Q3 compares all rows with the price scope).
+    (Q3 compares all rows with the price scope). In Q7, Q8 and Q10 it
+    still applies when a visitor types a wider range or higher budget.
+  - Ranges and limits include their end values ($400,000 max includes a
+    $400,000 sale).
   - City = city and state together ("Champaign, IL"); 18 values.
     Campus area = the university column; 11 values.
   - Days on market = contract_date minus list_date, in days. Rows missing
@@ -146,80 +149,82 @@ def q6(con):
             "highest": ties(rate), "lowest": ties(rate, highest=False)}
 
 
-# ---------- Q7 to Q10: answers that depend on the site's settings ----------
+# ---------- Q7 to Q10: answers that depend on the visitor's settings ----------
+# Ranges and limits include their end values. Q7, Q8 and Q10 keep the price
+# scope even when a visitor types a wider range or a higher budget.
 
-def q7(con, beds, or_more=False):
-    """Homes with a given number of bedrooms (or that many or more): median
-    sale price per city (price scope), and the cheapest and dearest city."""
-    op = ">=" if or_more else "="
-    prices = grouped(con, CITY, "sale_price", f"{IN_SCOPE} AND beds {op} ?", (beds,))
+def scope_range(low, high):
+    """The part of [low, high] inside the price scope, or None if empty."""
+    low, high = max(low, PRICE_MIN), min(high, PRICE_MAX)
+    return [low, high] if low <= high else None
+
+
+def q7(con, beds):
+    """Q7. For a selected number of bedrooms (exactly that number), which city
+    has the lowest median sale price? Every city's median and count."""
+    prices = grouped(con, CITY, "sale_price", f"{IN_SCOPE} AND beds = ?", (beds,))
     medians = {c: median(v) for c, v in prices.items()}
-    return {"median_price": medians, "count": {c: len(v) for c, v in prices.items()},
-            "cheapest": ties(medians, highest=False), "dearest": ties(medians)}
+    return {"beds": beds, "median_price": medians,
+            "count": {c: len(v) for c, v in prices.items()},
+            "lowest": ties(medians, highest=False)}
 
 
 def q8(con, low, high):
-    """Sales priced from low to high (inside the price scope): count per city,
-    share of that city's in-scope sales, and the cities with the most."""
-    low, high = max(low, PRICE_MIN), min(high, PRICE_MAX)
-    counts = dict(con.execute(
-        f"SELECT {CITY}, COUNT(*) FROM home_sales WHERE {IN_SCOPE} "
-        f"AND sale_price BETWEEN ? AND ? GROUP BY 1", (low, high)))
-    totals = dict(con.execute(f"SELECT {CITY}, COUNT(*) FROM home_sales WHERE {IN_SCOPE} GROUP BY 1"))
-    counts = {c: counts.get(c, 0) for c in totals}
-    share = {c: counts[c] / totals[c] for c in totals}
-    return {"range": [low, high], "count": counts, "share": share,
-            "most_sales": ties(counts), "highest_share": ties(share)}
+    """Q8. For a selected price range, which city has the shortest median days
+    on market? Every city's median days on market and sales used."""
+    rng = scope_range(low, high)
+    dom = {}
+    if rng:
+        dom = grouped(con, CITY, DOM,
+                      "sale_price BETWEEN ? AND ? AND list_date IS NOT NULL "
+                      "AND contract_date IS NOT NULL", tuple(rng))
+    medians = {c: median(v) for c, v in dom.items()}
+    return {"range": rng, "median_dom": medians,
+            "count": {c: len(v) for c, v in dom.items()},
+            "shortest": ties(medians, highest=False)}
 
 
 def q9(con, city, year):
-    """Sales in one city in one year (all rows, year and month from
-    sale_date): sales per month, the total, the busiest month, and the median
-    sale price of those sales."""
-    rows = con.execute(
-        f"SELECT substr(sale_date, 6, 2), sale_price FROM home_sales "
-        f"WHERE {CITY} = ? AND substr(sale_date, 1, 4) = ?", (city, str(year))).fetchall()
+    """Q9. For a selected city and year, how many sales were recorded in each
+    month, January to December (all rows with a sale date)? The busiest month."""
     per_month = {f"{m:02d}": 0 for m in range(1, 13)}
-    for month, _ in rows:
-        per_month[month] += 1
+    for month, n in con.execute(
+        f"SELECT substr(sale_date, 6, 2), COUNT(*) FROM home_sales "
+        f"WHERE {CITY} = ? AND substr(sale_date, 1, 4) = ? GROUP BY 1", (city, str(year))
+    ):
+        per_month[month] = n
+    total = sum(per_month.values())
     return {"city": city, "year": int(year), "sales_per_month": per_month,
-            "total": len(rows), "busiest_month": ties(per_month) if rows else [],
-            "median_price": median([p for _, p in rows]) if rows else None}
+            "total": total, "busiest_month": ties(per_month) if total else []}
 
 
 def q10(con, university, max_budget, min_beds):
-    """Homes in one campus area at or under a budget with at least a number of
-    bedrooms (price scope): how many, their share of the area's sales, the
-    median price, miles to campus and days on market, and count per city."""
-    where = f"{IN_SCOPE} AND university = ? AND sale_price <= ? AND beds >= ?"
-    params = (university, max_budget, min_beds)
-    rows = con.execute(
-        f"SELECT {CITY}, sale_price, miles_to_campus, "
-        f"CASE WHEN list_date IS NOT NULL AND contract_date IS NOT NULL THEN {DOM} END "
-        f"FROM home_sales WHERE {where}", params).fetchall()
-    total = con.execute(
-        f"SELECT COUNT(*) FROM home_sales WHERE {IN_SCOPE} AND university = ?",
-        (university,)).fetchone()[0]
-    per_city = {}
-    for city, *_ in rows:
-        per_city[city] = per_city.get(city, 0) + 1
-    dom = [d for *_, d in rows if d is not None]
+    """Q10. For a selected campus area, maximum budget and minimum number of
+    bedrooms: the median miles_to_campus, and how many sales meet them."""
+    rng = scope_range(PRICE_MIN, max_budget)
+    miles = []
+    if rng:
+        miles = [r[0] for r in con.execute(
+            "SELECT miles_to_campus FROM home_sales WHERE university = ? "
+            "AND sale_price BETWEEN ? AND ? AND beds >= ?",
+            (university, rng[0], rng[1], min_beds))]
     return {"university": university, "max_budget": max_budget, "min_beds": min_beds,
-            "count": len(rows), "area_total": total,
-            "share": len(rows) / total if total else None,
-            "median_price": median([r[1] for r in rows]) if rows else None,
-            "median_miles": median([r[2] for r in rows]) if rows else None,
-            "median_dom": median(dom) if dom else None, "dom_count": len(dom),
-            "count_per_city": dict(sorted(per_city.items()))}
+            "budget_used": rng[1] if rng else None, "count": len(miles),
+            "median_miles": median(miles) if miles else None}
 
 
 # Example settings for Q7 to Q10, printed below and checked by check_dashboard.py.
+# They include a range with no sales, a budget above $5,000,000 and a budget
+# below the price scope.
 EXAMPLES = {
-    "q7": [{"beds": 3}, {"beds": 4, "or_more": True}],
-    "q8": [{"low": 200_000, "high": 300_000}, {"low": 500_000, "high": 1_000_000}],
-    "q9": [{"city": "Champaign, IL", "year": 2025}, {"city": "Ann Arbor, MI", "year": 2024}],
+    "q7": [{"beds": 3}, {"beds": 1}, {"beds": 6}],
+    "q8": [{"low": 200_000, "high": 400_000}, {"low": 0, "high": 99_000_000},
+           {"low": 5_000_001, "high": 9_000_000}, {"low": 400_000, "high": 400_000}],
+    "q9": [{"city": "Champaign, IL", "year": 2025}, {"city": "Ann Arbor, MI", "year": 2023},
+           {"city": "Davis, CA", "year": 2026}],
     "q10": [{"university": "University of Illinois Urbana-Champaign", "max_budget": 300_000, "min_beds": 3},
-            {"university": "University of Michigan", "max_budget": 500_000, "min_beds": 3}],
+            {"university": "University of Michigan", "max_budget": 10_000_000, "min_beds": 4},
+            {"university": "University of California, Davis", "max_budget": 5_000, "min_beds": 2}],
 }
 
 
@@ -283,23 +288,24 @@ def print_answers(a):
     print("    Highest:", ", ".join(a["q6"]["highest"]))
     print("    Lowest:", ", ".join(a["q6"]["lowest"]))
 
-    print("\nQ7 to Q10, with example settings")
-    for s, r in zip(EXAMPLES["q7"], a["q7"]):
-        print(f"  Q7 {s}: cheapest {', '.join(r['cheapest'])} "
-              f"{money(r['median_price'][r['cheapest'][0]])}; dearest {', '.join(r['dearest'])} "
-              f"{money(r['median_price'][r['dearest'][0]])}")
+    print("\nQ7 to Q10, with example settings (price scope applies to Q7, Q8, Q10)")
+    for r in a["q7"]:
+        low = r["lowest"]
+        print(f"  Q7 beds={r['beds']}: lowest median " +
+              (f"{', '.join(low)} {money(r['median_price'][low[0]])} "
+               f"({', '.join(str(r['count'][c]) for c in low)} sales)" if low else "no sales") +
+              f"; {len(r['count'])} cities")
     for s, r in zip(EXAMPLES["q8"], a["q8"]):
-        print(f"  Q8 {s}: most sales {', '.join(r['most_sales'])} "
-              f"({r['count'][r['most_sales'][0]]:,}); highest share {', '.join(r['highest_share'])} "
-              f"({r['share'][r['highest_share'][0]] * 100:.1f}%)")
-    for s, r in zip(EXAMPLES["q9"], a["q9"]):
-        print(f"  Q9 {s}: {r['total']:,} sales, busiest month {', '.join(r['busiest_month'])}, "
-              f"median {money(r['median_price'])}")
-    for s, r in zip(EXAMPLES["q10"], a["q10"]):
-        print(f"  Q10 {s}: {r['count']:,} of {r['area_total']:,} sales "
-              f"({r['share'] * 100:.1f}%), median {money(r['median_price'])}, "
-              f"{r['median_miles']} mi, {r['median_dom']} days on market")
-
+        sh = r["shortest"]
+        print(f"  Q8 {money(s['low'])}-{money(s['high'])} (used {r['range']}): " +
+              (f"shortest {', '.join(sh)} {r['median_dom'][sh[0]]:g} days "
+               f"({', '.join(str(r['count'][c]) for c in sh)} sales)" if sh else "no sales match"))
+    for r in a["q9"]:
+        print(f"  Q9 {r['city']} {r['year']}: {r['total']:,} sales; per month "
+              f"{list(r['sales_per_month'].values())}; busiest {', '.join(r['busiest_month']) or '-'}")
+    for r in a["q10"]:
+        print(f"  Q10 {r['university']}, budget {money(r['max_budget'])} (used {money(r['budget_used'])}), "
+              f"{r['min_beds']}+ beds: {r['count']:,} sales, median {r['median_miles']} mi")
 
 if __name__ == "__main__":
     print_answers(all_answers(connect()))

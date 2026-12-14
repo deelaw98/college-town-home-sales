@@ -1,0 +1,807 @@
+// Q1 to Q10 for "Which college town is the best deal?"
+// Every answer is computed in the browser from data/dashboard_data.json.
+// The rules match scripts/answer_key.py, which computes the same answers from
+// the SQLite file; scripts/check_dashboard.py and the browser test compare them.
+//
+// Rules: price scope $10,000 to $5,000,000 (both ends included) everywhere
+// except Q2, Q3 and Q9 (all rows; Q3 compares both). City = "City, ST".
+// Campus area = university. Days on market = contract date minus list date,
+// skipping rows without both (stored as days_on_market, null when skipped).
+// Year and month come from sale_date. Medians unless a question says mean.
+// Ranges and limits include their end values. Ties are reported.
+
+(function () {
+  "use strict";
+
+  var DATA_URL = "data/dashboard_data.json";
+  var PRICE_MIN = 10000;
+  var PRICE_MAX = 5000000;
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
+    "August", "September", "October", "November", "December"];
+
+  // One download, shared with assets/dashboard.js (the Explore section).
+  window.siteDataPromise = window.siteDataPromise || fetch(DATA_URL).then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  });
+
+  // Shorter campus names for chart labels only; written answers use full names.
+  var SHORT = {
+    "Purdue University": "Purdue",
+    "The Pennsylvania State University": "Penn State",
+    "The University of Iowa": "Iowa",
+    "The University of North Carolina at Chapel Hill": "UNC Chapel Hill",
+    "University of California, Davis": "UC Davis",
+    "University of Florida": "Florida",
+    "University of Georgia": "Georgia",
+    "University of Illinois Urbana-Champaign": "Illinois",
+    "University of Michigan": "Michigan",
+    "University of Virginia": "Virginia",
+    "University of Wisconsin-Madison": "Wisconsin"
+  };
+  function shortName(u) { return SHORT[u] || u; }
+
+  // ---------- Formatting ----------
+  var intFmt = new Intl.NumberFormat("en-US");
+  var moneyFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  var compactMoney = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
+  var oneDec = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+  var oneDecFixed = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+  function money(x) { return moneyFmt.format(x); }
+  function count(n, one, many) { return intFmt.format(n) + " " + (n === 1 ? one : many); }
+  function pct1(x) { return oneDecFixed.format(x) + "%"; }          // 32.8%
+  function pct2(x) { return x.toFixed(2) + "%"; }                   // 1.93%
+  function signedPct1(x) { return (x > 0 ? "+" : x < 0 ? "−" : "") + oneDecFixed.format(Math.abs(x)) + "%"; }
+  function days(x) { return oneDec.format(x) + (x === 1 ? " day" : " days"); }
+  function miles(x) { return oneDecFixed.format(x) + " miles"; }
+  function ordinal(n) {
+    var s = ["th", "st", "nd", "rd"], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+  function listJoin(items) {
+    if (items.length <= 1) return items.join("");
+    return items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+  function b(s) { return "<strong>" + esc(s) + "</strong>"; }
+
+  // ---------- Statistics ----------
+  function median(values) {
+    if (!values.length) return null;
+    var s = values.slice().sort(function (a, c) { return a - c; });
+    var mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  }
+  function mean(values) {
+    var t = 0;
+    for (var i = 0; i < values.length; i++) t += values[i];
+    return t / values.length;
+  }
+  function sortedKeys(obj) { return Object.keys(obj).sort(); }  // code-point order, as in Python
+  function ties(obj, highest) {
+    var keys = sortedKeys(obj);
+    if (!keys.length) return [];
+    var best = keys.reduce(function (m, k) {
+      return highest ? Math.max(m, obj[k]) : Math.min(m, obj[k]);
+    }, highest ? -Infinity : Infinity);
+    return keys.filter(function (k) { return obj[k] === best; });
+  }
+  function rank(obj) {
+    var out = {};
+    Object.keys(obj).forEach(function (k) {
+      var higher = 0;
+      Object.keys(obj).forEach(function (j) { if (obj[j] > obj[k]) higher++; });
+      out[k] = higher + 1;
+    });
+    return out;
+  }
+  function groupBy(rows, key, value) {
+    var out = {};
+    rows.forEach(function (r) { (out[r[key]] = out[r[key]] || []).push(value(r)); });
+    return out;
+  }
+  function mapValues(obj, fn) {
+    var out = {};
+    Object.keys(obj).forEach(function (k) { out[k] = fn(obj[k], k); });
+    return out;
+  }
+  function lengths(obj) { return mapValues(obj, function (v) { return v.length; }); }
+  function inScope(r) { return r.price >= PRICE_MIN && r.price <= PRICE_MAX; }
+  function scopeRange(low, high) {
+    low = Math.max(low, PRICE_MIN);
+    high = Math.min(high, PRICE_MAX);
+    return low <= high ? [low, high] : null;
+  }
+
+  // ---------- Page helpers ----------
+  function $(id) { return document.getElementById(id); }
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  function setAnswer(q, html) { $(q + "-answer").innerHTML = html; }
+
+  function showEmpty(q, message) {
+    var empty = $(q + "-empty");
+    var box = $(q + "-box");
+    if (message) {
+      empty.textContent = message;
+      empty.hidden = false;
+      box.hidden = true;
+    } else {
+      empty.hidden = true;
+      box.hidden = false;
+    }
+  }
+
+  function fillTable(id, headers, rows, highlightRows) {
+    var table = $(id);
+    table.textContent = "";
+    var head = table.createTHead().insertRow();
+    headers.forEach(function (h) {
+      var th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = h.text;
+      if (h.num) th.className = "num";
+      head.appendChild(th);
+    });
+    var body = table.createTBody();
+    rows.forEach(function (row, i) {
+      var tr = body.insertRow();
+      if (highlightRows && highlightRows[i]) tr.className = "is-answer";
+      row.forEach(function (cell, k) {
+        var td = tr.insertCell();
+        td.textContent = cell;
+        if (headers[k].num) td.className = "num";
+      });
+    });
+  }
+
+  // ---------- Charts ----------
+  var charts = {};
+  var chartsAvailable = false;
+
+  // Writes the value at the end of each highlighted bar (the answer), so the
+  // key numbers do not depend on color or on hovering.
+  var answerLabels = {
+    id: "answerLabels",
+    afterDatasetsDraw: function (chart) {
+      // The formatter is kept on the dataset: Chart.js would call a function
+      // placed in its options as a "scriptable" option.
+      var ds = chart.data.datasets[0];
+      if (!ds.format) return;
+      var meta = chart.getDatasetMeta(0);
+      var horizontal = chart.options.indexAxis === "y";
+      var ctx = chart.ctx;
+      ctx.save();
+      ctx.fillStyle = cssVar("--text-primary");
+      ctx.font = "600 12px " + cssVar("--font-body");
+      meta.data.forEach(function (bar, i) {
+        if (!ds.highlight || !ds.highlight[i]) return;
+        var text = ds.format(ds.data[i]);
+        if (horizontal) {
+          var neg = ds.data[i] < 0;
+          ctx.textAlign = neg ? "right" : "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(text, bar.x + (neg ? -6 : 6), bar.y);
+        } else {
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          ctx.fillText(text, bar.x, bar.y - 4);
+        }
+      });
+      ctx.restore();
+    }
+  };
+
+  function axis(title, extra) {
+    var a = {
+      title: { display: !!title, text: title, color: cssVar("--text-secondary"), font: { size: 12 } },
+      ticks: { color: cssVar("--text-secondary"), font: { size: 11 } },
+      grid: { color: cssVar("--grid") },
+      border: { color: cssVar("--axis") }
+    };
+    return Object.assign(a, extra || {});
+  }
+
+  // A bar chart whose highlighted bars use the accent color and the rest a
+  // quiet color. spec: labels, values, highlight, format, horizontal,
+  // valueTitle, categoryTitle, tooltip(i), histogram.
+  function drawBars(q, spec) {
+    if (!chartsAvailable) return;
+    var box = $(q + "-box");
+    if (spec.horizontal) box.style.height = Math.max(160, spec.labels.length * 28 + 70) + "px";
+    var accent = cssVar("--accent"), quiet = cssVar("--quiet");
+    var colors = spec.values.map(function (_, i) { return spec.highlight[i] ? accent : quiet; });
+    var valueAxis = axis(spec.valueTitle, { beginAtZero: true });
+    valueAxis.ticks.callback = function (v) { return spec.tick ? spec.tick(v) : v; };
+    valueAxis.ticks.maxTicksLimit = window.innerWidth < 600 ? 5 : 8;
+    valueAxis.ticks.precision = spec.integer ? 0 : undefined;
+    valueAxis.grace = "12%";
+    // Room for the label of a negative bar, which is drawn to its left.
+    var lowest = Math.min.apply(null, spec.values.concat([0]));
+    if (lowest < 0) valueAxis.suggestedMin = lowest * 2.4;
+    var catAxis = axis(spec.categoryTitle, { grid: { display: false } });
+    catAxis.ticks.color = cssVar("--text-primary");
+    catAxis.ticks.autoSkip = false;
+    if (!spec.horizontal) { catAxis.ticks.maxRotation = 0; catAxis.ticks.autoSkip = true; }
+
+    var config = {
+      type: "bar",
+      data: {
+        labels: spec.labels,
+        datasets: [{
+          data: spec.values, highlight: spec.highlight, format: spec.format, backgroundColor: colors,
+          borderRadius: spec.histogram ? 2 : 4, borderSkipped: "start",
+          maxBarThickness: spec.histogram ? undefined : 22,
+          categoryPercentage: spec.histogram ? 1 : 0.8,
+          barPercentage: spec.histogram ? 0.94 : 0.9
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        indexAxis: spec.horizontal ? "y" : "x",
+        layout: { padding: spec.horizontal ? { right: 64, left: 4 } : { top: 18 } },
+        scales: spec.horizontal ? { x: valueAxis, y: catAxis } : { x: catAxis, y: valueAxis },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: function (item) { return spec.tooltip(item.dataIndex); } } }
+        }
+      },
+      plugins: [answerLabels]
+    };
+    if (charts[q]) charts[q].destroy();
+    charts[q] = new Chart($(q + "-chart"), config);
+  }
+
+  // ---------- Data ----------
+  var rows = [];
+  var info = {};
+
+  function prepare(data) {
+    var c = data.columns;
+    for (var i = 0; i < data.row_count; i++) {
+      rows.push({
+        city: data.cities[c.city[i]],
+        uni: data.universities[c.university[i]],
+        price: c.sale_price[i],
+        date: c.sale_date[i],
+        dom: c.days_on_market[i],
+        beds: c.beds[i],
+        miles: c.miles_to_campus[i],
+        tax: c.tax_annual_amount[i]
+      });
+    }
+    var dates = c.sale_date.filter(function (d) { return d !== null; }).sort();
+    info = {
+      total: data.row_count,
+      cities: data.cities.slice(),
+      universities: data.universities.slice(),
+      firstDate: dates[0],
+      lastDate: dates[dates.length - 1],
+      years: Array.from(new Set(dates.map(function (d) { return d.slice(0, 4); }))).sort(),
+      beds: Array.from(new Set(rows.filter(inScope).map(function (r) { return r.beds; })))
+        .sort(function (a, c2) { return a - c2; })
+    };
+  }
+
+  function longDate(iso) {
+    var p = iso.split("-");
+    return Number(p[2]) + " " + MONTHS[Number(p[1]) - 1] + " " + p[0];
+  }
+
+  // ---------- Q1 to Q6: whole dataset, never filtered ----------
+  function computeFixed() {
+    var scoped = rows.filter(inScope);
+    var price = function (r) { return r.price; };
+    var a = {};
+
+    var p = groupBy(scoped, "city", price);
+    var m = mapValues(p, median);
+    a.q1 = { median_price: m, count: lengths(p), highest: ties(m, true) };
+
+    p = groupBy(rows, "city", price);
+    var mn = mapValues(p, mean), md = mapValues(p, median);
+    var gap = mapValues(p, function (_, k) { return (mn[k] - md[k]) / md[k]; });
+    a.q2 = { mean_price: mn, median_price: md, gap: gap, count: lengths(p), largest_gap: ties(gap, true) };
+
+    var ms = mapValues(groupBy(scoped, "city", price), mean);
+    var ra = rank(mn), rs = rank(ms);
+    var changes = {};
+    sortedKeys(ra).forEach(function (k) { if (ra[k] !== rs[k]) changes[k] = ra[k] - rs[k]; });
+    a.q3 = { mean_all_rows: mn, mean_price_scope: ms, rank_all_rows: ra, rank_price_scope: rs, changes: changes };
+
+    var q4 = {};
+    ["2024", "2025"].forEach(function (y) {
+      var g = groupBy(scoped.filter(function (r) { return r.date && r.date.slice(0, 4) === y; }), "uni", price);
+      q4["median_" + y] = mapValues(g, median);
+      q4["count_" + y] = lengths(g);
+    });
+    var areas = sortedKeys(q4.median_2024).filter(function (u) { return u in q4.median_2025; });
+    var pct = {};
+    areas.forEach(function (u) { pct[u] = (q4.median_2025[u] - q4.median_2024[u]) / q4.median_2024[u] * 100; });
+    q4.pct_change = pct;
+    q4.largest = ties(pct, true);
+    q4.decreases = areas.filter(function (u) { return pct[u] < 0; });
+    a.q4 = q4;
+
+    var d = groupBy(scoped.filter(function (r) { return r.dom !== null; }), "uni", function (r) { return r.dom; });
+    m = mapValues(d, median);
+    a.q5 = { median_dom: m, count: lengths(d), slowest: ties(m, true), fastest: ties(m, false) };
+
+    var ok = scoped.filter(function (r) { return r.tax !== null && r.tax > 0 && r.tax < 0.1 * r.price; });
+    var tax = groupBy(ok, "uni", function (r) { return r.tax; });
+    var pr = groupBy(ok, "uni", price);
+    var sum = function (v) { return v.reduce(function (s, x) { return s + x; }, 0); };
+    var rate = mapValues(tax, function (v, k) { return sum(v) / sum(pr[k]); });
+    var totals = lengths(groupBy(scoped, "uni", price));
+    a.q6 = {
+      tax_rate: rate, count_used: lengths(tax),
+      count_left_out: mapValues(totals, function (n, k) { return n - (tax[k] ? tax[k].length : 0); }),
+      highest: ties(rate, true), lowest: ties(rate, false)
+    };
+    a.meta = { scoped: scoped.length, total: rows.length };
+    return a;
+  }
+
+  function byValue(obj, desc) {
+    return sortedKeys(obj).sort(function (x, y) { return desc ? obj[y] - obj[x] : obj[x] - obj[y]; });
+  }
+  function isIn(list) { return function (k) { return list.indexOf(k) >= 0; }; }
+
+  function renderFixed(a) {
+    var n = a.meta;
+    // Q1
+    var q = a.q1, top = q.highest;
+    setAnswer("q1", (top.length > 1 ? listJoin(top.map(b)) + " tie for the highest median sale price, " :
+      b(top[0]) + " has the highest median sale price: ") + b(money(q.median_price[top[0]])) +
+      ", from " + count(q.count[top[0]], "sale", "sales") + ". The lowest is " +
+      listJoin(ties(q.median_price, false).map(b)) + " at " + money(q.median_price[ties(q.median_price, false)[0]]) + ".");
+    $("q1-scope").textContent = "Price scope: " + count(n.scoped, "sale", "sales") + " from $10,000 to $5,000,000.";
+    var order = byValue(q.median_price, true);
+    drawBars("q1", {
+      horizontal: true, labels: order, values: order.map(function (k) { return q.median_price[k]; }),
+      highlight: order.map(isIn(top)), format: money, tick: compactMoney.format,
+      valueTitle: "Median sale price (US dollars)",
+      tooltip: function (i) { return "Median " + money(q.median_price[order[i]]) + " (" + count(q.count[order[i]], "sale", "sales") + ")"; }
+    });
+    fillTable("q1-table", [{ text: "City" }, { text: "Median sale price", num: true }, { text: "Sales", num: true }],
+      order.map(function (k) { return [k, money(q.median_price[k]), intFmt.format(q.count[k])]; }), order.map(isIn(top)));
+
+    // Q2
+    q = a.q2; top = q.largest_gap;
+    setAnswer("q2", listJoin(top.map(b)) + (top.length > 1 ? " tie: their" : ": its") +
+      " mean sale price, " + b(money(q.mean_price[top[0]])) + ", is " + b(pct1(q.gap[top[0]] * 100)) +
+      " above the median, " + b(money(q.median_price[top[0]])) + ", across all " +
+      count(q.count[top[0]], "sale", "sales") + ". A few very high prices pull a mean up but barely move a median.");
+    $("q2-scope").textContent = "All rows: " + count(n.total, "sale", "sales") + ", including the prices the price scope leaves out. Gap = (mean − median) ÷ median.";
+    order = byValue(q.gap, true);
+    drawBars("q2", {
+      horizontal: true, labels: order, values: order.map(function (k) { return q.gap[k] * 100; }),
+      highlight: order.map(isIn(top)), format: pct1, tick: function (v) { return v + "%"; },
+      valueTitle: "Mean above median (%)",
+      tooltip: function (i) { var k = order[i]; return "Mean " + money(q.mean_price[k]) + ", median " + money(q.median_price[k]) + ": " + pct1(q.gap[k] * 100); }
+    });
+    fillTable("q2-table", [{ text: "City" }, { text: "Mean", num: true }, { text: "Median", num: true }, { text: "Gap", num: true }, { text: "Sales", num: true }],
+      order.map(function (k) { return [k, money(q.mean_price[k]), money(q.median_price[k]), pct1(q.gap[k] * 100), intFmt.format(q.count[k])]; }),
+      order.map(isIn(top)));
+
+    // Q3
+    q = a.q3;
+    var changed = sortedKeys(q.changes);
+    var moves = changed.sort(function (x, y) { return q.rank_all_rows[x] - q.rank_all_rows[y]; }).map(function (k) {
+      var d = q.changes[k];
+      return b(k) + " moves " + (d > 0 ? "up " : "down ") + count(Math.abs(d), "place", "places") +
+        ", from " + ordinal(q.rank_all_rows[k]) + " (" + money(q.mean_all_rows[k]) + ") to " +
+        ordinal(q.rank_price_scope[k]) + " (" + money(q.mean_price_scope[k]) + ")";
+    });
+    setAnswer("q3", changed.length ?
+      "Yes, for " + b(count(changed.length, "city", "cities")) + ". With the price scope, " +
+      (moves.length > 1 ? moves.slice(0, -1).join("; ") + "; and " + moves[moves.length - 1] : moves.join("")) +
+      ". The other " + count(Object.keys(q.rank_all_rows).length - changed.length, "city keeps its", "cities keep their") + " rank." :
+      "No. Every city keeps its rank.");
+    $("q3-scope").textContent = "Mean sale price, ranked 1 (highest) to " + Object.keys(q.rank_all_rows).length +
+      ": all " + intFmt.format(n.total) + " sales against the " + intFmt.format(n.scoped) + " in the price scope.";
+    drawSlope(q, changed);
+    order = byValue(q.rank_all_rows, false);
+    fillTable("q3-table", [{ text: "City" }, { text: "Rank, all rows", num: true }, { text: "Mean, all rows", num: true },
+      { text: "Rank, price scope", num: true }, { text: "Mean, price scope", num: true }, { text: "Change", num: true }],
+      order.map(function (k) {
+        var d = q.changes[k];
+        return [k, q.rank_all_rows[k], money(q.mean_all_rows[k]), q.rank_price_scope[k], money(q.mean_price_scope[k]),
+          d ? (d > 0 ? "up " : "down ") + Math.abs(d) : "same"];
+      }), order.map(isIn(changed)));
+
+    // Q4
+    q = a.q4;
+    var areaText = function (u) {
+      return b(u) + " (" + signedPct1(q.pct_change[u]) + ", " + money(q.median_2024[u]) + " to " + money(q.median_2025[u]) + ")";
+    };
+    setAnswer("q4", listJoin(q.largest.map(function (u) { return b(u); })) + " had the largest change: its median sale price rose " +
+      b(pct1(q.pct_change[q.largest[0]])) + ", from " + b(money(q.median_2024[q.largest[0]])) + " in 2024 to " +
+      b(money(q.median_2025[q.largest[0]])) + " in 2025. " +
+      (q.decreases.length ? "The median fell in " + count(q.decreases.length, "area", "areas") + ": " + listJoin(q.decreases.map(areaText)) + "." :
+        "No campus area's median fell."));
+    $("q4-scope").textContent = "Price scope, by the year the sale closed. Change = (2025 median − 2024 median) ÷ 2024 median.";
+    order = byValue(q.pct_change, true);
+    var q4ans = q.largest.concat(q.decreases);
+    drawBars("q4", {
+      horizontal: true, labels: order.map(shortName), values: order.map(function (u) { return q.pct_change[u]; }),
+      highlight: order.map(isIn(q4ans)), format: signedPct1, tick: function (v) { return v + "%"; },
+      valueTitle: "Change in median sale price, 2024 to 2025 (%)",
+      tooltip: function (i) { var u = order[i]; return u + ": " + money(q.median_2024[u]) + " → " + money(q.median_2025[u]) + " (" + signedPct1(q.pct_change[u]) + ")"; }
+    });
+    fillTable("q4-table", [{ text: "Campus area" }, { text: "2024 median", num: true }, { text: "2025 median", num: true },
+      { text: "Change", num: true }, { text: "Sales 2024", num: true }, { text: "Sales 2025", num: true }],
+      order.map(function (u) { return [u, money(q.median_2024[u]), money(q.median_2025[u]), signedPct1(q.pct_change[u]),
+        intFmt.format(q.count_2024[u]), intFmt.format(q.count_2025[u])]; }), order.map(isIn(q4ans)));
+
+    // Q5
+    q = a.q5;
+    var dayText = function (list) {
+      return (list.length > 1 ? "a " + list.length + "-way tie between " : "") + listJoin(list.map(b)) +
+        ", at " + b(days(q.median_dom[list[0]]));
+    };
+    setAnswer("q5", "Slowest: " + dayText(q.slowest) + " (" + count(q.count[q.slowest[0]], "sale", "sales") + "). Fastest: " +
+      dayText(q.fastest) + ".");
+    $("q5-scope").textContent = "Price scope, sales with both a list date and a contract date. Days on market = contract date − list date.";
+    order = byValue(q.median_dom, true);
+    var q5ans = q.slowest.concat(q.fastest);
+    drawBars("q5", {
+      horizontal: true, labels: order.map(shortName), values: order.map(function (u) { return q.median_dom[u]; }),
+      highlight: order.map(isIn(q5ans)), format: days, valueTitle: "Median days on market",
+      tooltip: function (i) { var u = order[i]; return u + ": " + days(q.median_dom[u]) + " (" + count(q.count[u], "sale", "sales") + ")"; }
+    });
+    fillTable("q5-table", [{ text: "Campus area" }, { text: "Median days on market", num: true }, { text: "Sales used", num: true }],
+      order.map(function (u) { return [u, days(q.median_dom[u]), intFmt.format(q.count[u])]; }), order.map(isIn(q5ans)));
+
+    // Q6
+    q = a.q6;
+    var left = Object.keys(q.count_left_out).reduce(function (s, k) { return s + q.count_left_out[k]; }, 0);
+    setAnswer("q6", "Highest: " + listJoin(q.highest.map(b)) + ", where yearly property tax adds up to " + b(pct2(q.tax_rate[q.highest[0]] * 100)) +
+      " of sale prices. Lowest: " + listJoin(q.lowest.map(b)) + ", at " + b(pct2(q.tax_rate[q.lowest[0]] * 100)) + ".");
+    $("q6-scope").textContent = "Total annual tax ÷ total sale price, using price-scope sales with a tax above $0 and below 10% of the sale price (" +
+      count(left, "sale", "sales") + " left out).";
+    order = byValue(q.tax_rate, true);
+    var q6ans = q.highest.concat(q.lowest);
+    drawBars("q6", {
+      horizontal: true, labels: order.map(shortName), values: order.map(function (u) { return q.tax_rate[u] * 100; }),
+      highlight: order.map(isIn(q6ans)), format: pct2, tick: function (v) { return v + "%"; },
+      valueTitle: "Total tax ÷ total sale price (%)",
+      tooltip: function (i) { var u = order[i]; return u + ": " + pct2(q.tax_rate[u] * 100) + " (" + count(q.count_used[u], "sale", "sales") + ")"; }
+    });
+    fillTable("q6-table", [{ text: "Campus area" }, { text: "Tax ÷ price", num: true }, { text: "Sales used", num: true }, { text: "Left out", num: true }],
+      order.map(function (u) { return [u, pct2(q.tax_rate[u] * 100), intFmt.format(q.count_used[u]), intFmt.format(q.count_left_out[u])]; }),
+      order.map(isIn(q6ans)));
+  }
+
+  // Q3: a slope chart, rank with all rows (left) against rank with the price scope (right).
+  function drawSlope(q, changed) {
+    if (!chartsAvailable) return;
+    var cities = sortedKeys(q.rank_all_rows);
+    var n = cities.length;
+    $("q3-box").style.height = (n * 26 + 90) + "px";
+    var accent = cssVar("--accent"), quiet = cssVar("--quiet");
+    var atRank = function (key) {
+      return function (value) {
+        return cities.filter(function (c) { return q[key][c] === value; }).join(" / ");
+      };
+    };
+    var narrow = window.innerWidth < 600;
+    var yAxis = function (position, key) {
+      var a = axis("", { type: "linear", position: position, reverse: true, min: 1, max: n, offset: false });
+      a.ticks.stepSize = 1;
+      a.ticks.autoSkip = false;
+      a.ticks.color = cssVar("--text-primary");
+      // On a phone there is room for names on one side only: ranks on the
+      // left, rank and city (price scope) on the right.
+      a.ticks.callback = function (v) {
+        return narrow && position === "left" ? String(v) : v + ". " + atRank(key)(v);
+      };
+      a.grid = { display: false };
+      return a;
+    };
+    var datasets = cities.map(function (c) {
+      var hit = changed.indexOf(c) >= 0;
+      return {
+        label: c, data: [q.rank_all_rows[c], q.rank_price_scope[c]],
+        borderColor: hit ? accent : quiet, backgroundColor: hit ? accent : quiet,
+        borderWidth: hit ? 3 : 1.5, pointRadius: hit ? 4 : 2.5, pointHoverRadius: 6,
+        order: hit ? 0 : 1, yAxisID: "y"
+      };
+    });
+    if (charts.q3) charts.q3.destroy();
+    charts.q3 = new Chart($("q3-chart"), {
+      type: "line",
+      data: { labels: ["All rows", "Price scope"], datasets: datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        layout: { padding: { top: 8, bottom: 8 } },
+        interaction: { mode: "nearest", intersect: true },
+        scales: {
+          x: axis("", { offset: false, grid: { color: cssVar("--grid") } }),
+          // Chart.js gives each side axis at most a quarter of the width when
+          // there are two, so on a phone only the right-hand names are shown.
+          y: Object.assign(yAxis("left", "rank_all_rows"), { display: !narrow }),
+          y2: Object.assign(yAxis("right", "rank_price_scope"), { grid: { display: false } })
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: {
+            title: function (items) { return items[0].dataset.label; },
+            label: function (item) {
+              var c = item.dataset.label;
+              return ordinal(q.rank_all_rows[c]) + " with all rows (" + money(q.mean_all_rows[c]) + "), " +
+                ordinal(q.rank_price_scope[c]) + " with the price scope (" + money(q.mean_price_scope[c]) + ")";
+            }
+          } }
+        }
+      }
+    });
+    // The right axis needs a dataset to draw; reuse the scale range without one.
+    charts.q3.options.scales.y2.min = 1;
+    charts.q3.options.scales.y2.max = n;
+    charts.q3.options.scales.y2.display = true;
+    charts.q3.update("none");
+  }
+
+  // ---------- Q7 to Q10: computed for the visitor's settings ----------
+  function q7(beds) {
+    var g = groupBy(rows.filter(function (r) { return inScope(r) && r.beds === beds; }), "city", function (r) { return r.price; });
+    var m = mapValues(g, median);
+    return { beds: beds, median_price: m, count: lengths(g), lowest: ties(m, false) };
+  }
+
+  function q8(low, high) {
+    var rng = scopeRange(low, high);
+    var g = rng ? groupBy(rows.filter(function (r) {
+      return r.price >= rng[0] && r.price <= rng[1] && r.dom !== null;
+    }), "city", function (r) { return r.dom; }) : {};
+    var m = mapValues(g, median);
+    return { range: rng, median_dom: m, count: lengths(g), shortest: ties(m, false) };
+  }
+
+  function q9(city, year) {
+    var per = {};
+    for (var mth = 1; mth <= 12; mth++) per[(mth < 10 ? "0" : "") + mth] = 0;
+    rows.forEach(function (r) {
+      if (r.city === city && r.date && r.date.slice(0, 4) === String(year)) per[r.date.slice(5, 7)]++;
+    });
+    var total = sortedKeys(per).reduce(function (s, k) { return s + per[k]; }, 0);
+    return { city: city, year: Number(year), sales_per_month: per, total: total, busiest_month: total ? ties(per, true) : [] };
+  }
+
+  function q10(university, maxBudget, minBeds) {
+    var rng = scopeRange(PRICE_MIN, maxBudget);
+    var m = rng ? rows.filter(function (r) {
+      return r.uni === university && r.price >= rng[0] && r.price <= rng[1] && r.beds >= minBeds;
+    }).map(function (r) { return r.miles; }) : [];
+    return { university: university, max_budget: maxBudget, min_beds: minBeds, budget_used: rng ? rng[1] : null,
+      count: m.length, median_miles: median(m), miles: m };
+  }
+
+  // Reads a number input: blank means "no limit" (the fallback value).
+  function readNumber(id, fallback) {
+    var el = $(id);
+    var v = el.value.trim() === "" ? fallback : Number(el.value);
+    return isFinite(v) || v === Infinity ? v : fallback;
+  }
+
+  function scopeNote(low, high) {
+    var notes = [];
+    if (low < PRICE_MIN && high >= PRICE_MIN) notes.push("Prices under $10,000 are outside the price scope, so the range starts at $10,000.");
+    if (high > PRICE_MAX && low <= PRICE_MAX) notes.push("Prices over $5,000,000 are outside the price scope, so the range stops at $5,000,000.");
+    return notes.join(" ");
+  }
+
+  function renderQ7() {
+    var beds = Number($("q7-beds").value);
+    var r = q7(beds);
+    window.siteAnswers.q7 = r;
+    var order = byValue(r.median_price, false);
+    if (!order.length) {
+      setAnswer("q7", "No sales in the price scope have exactly " + count(beds, "bedroom", "bedrooms") + ".");
+      showEmpty("q7", "Nothing matches: no " + beds + "-bedroom sales from $10,000 to $5,000,000. Try another number of bedrooms.");
+      fillTable("q7-table", [{ text: "City" }, { text: "Median sale price", num: true }, { text: "Sales", num: true }], []);
+      return;
+    }
+    showEmpty("q7", "");
+    var low = r.lowest;
+    var total = order.reduce(function (s, k) { return s + r.count[k]; }, 0);
+    setAnswer("q7", "For homes with exactly " + b(count(beds, "bedroom", "bedrooms")) + ", " +
+      (low.length > 1 ? listJoin(low.map(b)) + " tie for the lowest median sale price, " : b(low[0]) + " has the lowest median sale price, ") +
+      b(money(r.median_price[low[0]])) + " (" + listJoin(low.map(function (c) { return count(r.count[c], "sale", "sales"); })) + "). " +
+      count(order.length, "city has", "cities have") + " sales of this size, " + count(total, "sale", "sales") + " in all." +
+      (r.count[low[0]] < 10 ? " Few sales back this median, so treat it with care." : ""));
+    drawBars("q7", {
+      horizontal: true, labels: order, values: order.map(function (k) { return r.median_price[k]; }),
+      highlight: order.map(isIn(low)), format: money, tick: compactMoney.format,
+      valueTitle: "Median sale price (US dollars)",
+      tooltip: function (i) { return "Median " + money(r.median_price[order[i]]) + " (" + count(r.count[order[i]], "sale", "sales") + ")"; }
+    });
+    fillTable("q7-table", [{ text: "City" }, { text: "Median sale price", num: true }, { text: "Sales", num: true }],
+      order.map(function (k) { return [k, money(r.median_price[k]), intFmt.format(r.count[k])]; }), order.map(isIn(low)));
+  }
+
+  function renderQ8() {
+    var low = readNumber("q8-min", 0), high = readNumber("q8-max", Infinity);
+    var r = q8(low, high);
+    window.siteAnswers.q8 = r;
+    var headers = [{ text: "City" }, { text: "Median days on market", num: true }, { text: "Sales used", num: true }];
+    var order = byValue(r.median_dom, false);
+    var note = scopeNote(low, high);
+    if (low > high) {
+      setAnswer("q8", "The minimum price is above the maximum price.");
+      showEmpty("q8", "Nothing matches: set a minimum price that is at or below the maximum price.");
+      fillTable("q8-table", headers, []);
+      return;
+    }
+    if (!order.length) {
+      setAnswer("q8", "No sales match this price range.");
+      showEmpty("q8", "Nothing matches: there are no sales from " + money(Math.max(low, 0)) + " to " +
+        (high === Infinity ? "any price" : money(high)) + " with both a list and a contract date" +
+        (r.range ? "" : " inside the price scope of $10,000 to $5,000,000") + ". Try a wider range.");
+      fillTable("q8-table", headers, []);
+      return;
+    }
+    showEmpty("q8", "");
+    var sh = r.shortest;
+    var used = order.reduce(function (s, k) { return s + r.count[k]; }, 0);
+    setAnswer("q8", "For sales from " + b(money(r.range[0])) + " to " + b(money(r.range[1])) + ", " +
+      (sh.length > 1 ? listJoin(sh.map(b)) + " tie for the shortest median days on market, " : b(sh[0]) + " has the shortest median days on market, ") +
+      b(days(r.median_dom[sh[0]])) + " (" + listJoin(sh.map(function (c) { return count(r.count[c], "sale", "sales"); })) + "). " +
+      "Based on " + count(used, "sale", "sales") + " in " + count(order.length, "city", "cities") + "." + (note ? " " + note : ""));
+    drawBars("q8", {
+      horizontal: true, labels: order, values: order.map(function (k) { return r.median_dom[k]; }),
+      highlight: order.map(isIn(sh)), format: days, valueTitle: "Median days on market",
+      tooltip: function (i) { return days(r.median_dom[order[i]]) + " (" + count(r.count[order[i]], "sale", "sales") + ")"; }
+    });
+    fillTable("q8-table", headers, order.map(function (k) { return [k, days(r.median_dom[k]), intFmt.format(r.count[k])]; }), order.map(isIn(sh)));
+  }
+
+  function renderQ9() {
+    var city = $("q9-city").value, year = $("q9-year").value;
+    var r = q9(city, year);
+    window.siteAnswers.q9 = r;
+    var keys = sortedKeys(r.sales_per_month);
+    var partial = "";
+    if (year === info.firstDate.slice(0, 4)) partial = " The data starts on " + longDate(info.firstDate) + ", so earlier months have no sales.";
+    if (year === info.lastDate.slice(0, 4)) partial = " The data ends on " + longDate(info.lastDate) + ", so later months have no sales.";
+    if (!r.total) {
+      setAnswer("q9", "No sales were recorded in " + esc(city) + " in " + year + "." + partial);
+      showEmpty("q9", "Nothing matches: no sales in " + city + " in " + year + ". Try another year.");
+    } else {
+      showEmpty("q9", "");
+      var busy = r.busiest_month.map(function (k) { return MONTHS[Number(k) - 1]; });
+      setAnswer("q9", b(city) + " recorded " + b(count(r.total, "sale", "sales")) + " in " + year + ". The busiest month " +
+        (busy.length > 1 ? "is a tie between " + listJoin(busy.map(b)) + ", with " : "was " + b(busy[0]) + ", with ") +
+        b(count(r.sales_per_month[r.busiest_month[0]], "sale", "sales")) + (busy.length > 1 ? " each." : ".") + partial);
+      drawBars("q9", {
+        labels: keys.map(function (k) { return MONTHS[Number(k) - 1].slice(0, 3); }),
+        values: keys.map(function (k) { return r.sales_per_month[k]; }),
+        highlight: keys.map(isIn(r.busiest_month)), format: function (v) { return intFmt.format(v); },
+        integer: true, valueTitle: "Sales", categoryTitle: "Month the sale closed",
+        tooltip: function (i) { return MONTHS[i] + " " + year + ": " + count(r.sales_per_month[keys[i]], "sale", "sales"); }
+      });
+    }
+    fillTable("q9-table", [{ text: "Month" }, { text: "Sales", num: true }],
+      keys.map(function (k) { return [MONTHS[Number(k) - 1], intFmt.format(r.sales_per_month[k])]; }), keys.map(isIn(r.busiest_month)));
+  }
+
+  function renderQ10() {
+    var uni = $("q10-campus").value;
+    var budget = readNumber("q10-budget", Infinity);
+    var minBeds = readNumber("q10-beds", 0);
+    var r = q10(uni, budget, minBeds);
+    window.siteAnswers.q10 = {
+      university: r.university, max_budget: r.max_budget, min_beds: r.min_beds,
+      budget_used: r.budget_used, count: r.count, median_miles: r.median_miles
+    };
+    var bandHeaders = [{ text: "Miles to campus" }, { text: "Sales", num: true }];
+    var note = budget === Infinity ? " With no maximum budget, sales up to $5,000,000, the top of the price scope, are counted." :
+      budget > PRICE_MAX ? " Your budget is above $5,000,000, the top of the price scope, so sales up to $5,000,000 are counted." : "";
+    if (!r.count) {
+      var why = budget < PRICE_MIN ? "the price scope starts at $10,000, so a budget of " + money(Math.max(budget, 0)) + " matches no sales" :
+        "no sales near " + uni + " at or under " + money(r.budget_used) + " have " + intFmt.format(minBeds) + " or more bedrooms";
+      setAnswer("q10", "No sales meet these conditions.");
+      showEmpty("q10", "Nothing matches: " + why + ". Try a higher budget or fewer bedrooms.");
+      fillTable("q10-table", bandHeaders, []);
+      return;
+    }
+    showEmpty("q10", "");
+    setAnswer("q10", b(count(r.count, "sale meets", "sales meet")) + " these conditions near " + b(uni) + " (at or under " +
+      money(r.budget_used) + ", " + count(minBeds, "bedroom", "bedrooms") + " or more). Their median distance to campus is " +
+      b(miles(r.median_miles)) + "." + note);
+    // Histogram in 1-mile bins; the bin holding the median is highlighted.
+    var maxBin = Math.floor(rows.reduce(function (mx, x) { return Math.max(mx, x.miles); }, 0));
+    var bins = [];
+    for (var i = 0; i <= maxBin; i++) bins.push(0);
+    r.miles.forEach(function (m) { bins[Math.min(Math.floor(m), maxBin)]++; });
+    var medBin = Math.min(Math.floor(r.median_miles), maxBin);
+    var labels = bins.map(function (_, k) { return k + "–" + (k + 1); });
+    drawBars("q10", {
+      histogram: true, labels: labels, values: bins, highlight: bins.map(function (_, k) { return k === medBin; }),
+      format: function () { return "median " + oneDecFixed.format(r.median_miles) + " mi"; },
+      integer: true, valueTitle: "Sales", categoryTitle: "Miles to campus (1-mile bins)",
+      tooltip: function (k) { return labels[k] + " miles: " + count(bins[k], "sale", "sales") + (k === medBin ? " (holds the median)" : ""); }
+    });
+    fillTable("q10-table", bandHeaders, bins.map(function (n, k) { return [labels[k] + " miles", intFmt.format(n)]; }),
+      bins.map(function (_, k) { return k === medBin; }));
+  }
+
+  // ---------- Settings ----------
+  function option(select, value, text) {
+    var o = document.createElement("option");
+    o.value = value;
+    o.textContent = text;
+    select.appendChild(o);
+  }
+
+  function buildSettings() {
+    var beds = $("q7-beds");
+    info.beds.forEach(function (n) { option(beds, n, count(n, "bedroom", "bedrooms")); });
+    beds.value = "3";
+    var city = $("q9-city");
+    info.cities.forEach(function (c) { option(city, c, c); });
+    city.value = "Champaign, IL";
+    var year = $("q9-year");
+    info.years.forEach(function (y) { option(year, y, y); });
+    year.value = "2025";
+    var campus = $("q10-campus");
+    info.universities.forEach(function (u) { option(campus, u, u); });
+    campus.value = "University of Illinois Urbana-Champaign";
+
+    [["q7-beds", renderQ7], ["q8-min", renderQ8], ["q8-max", renderQ8], ["q9-city", renderQ9],
+      ["q9-year", renderQ9], ["q10-campus", renderQ10], ["q10-budget", renderQ10], ["q10-beds", renderQ10]]
+      .forEach(function (pair) {
+        var el = $(pair[0]);
+        el.disabled = false;
+        el.addEventListener(el.tagName === "SELECT" ? "change" : "input", pair[1]);
+      });
+  }
+
+  function fillMethods(a) {
+    var c = rows.length;
+    var under = rows.filter(function (r) { return r.price < PRICE_MIN; }).length;
+    var over = rows.filter(function (r) { return r.price > PRICE_MAX; }).length;
+    var noDom = rows.filter(function (r) { return r.dom === null; }).length;
+    var noDate = rows.filter(function (r) { return r.date === null; }).length;
+    $("m-price").textContent = "This leaves out " + count(under + over, "sale", "sales") + " of " + intFmt.format(c) +
+      ": " + intFmt.format(under) + " under $10,000 and " + intFmt.format(over) + " over $5,000,000, leaving " + intFmt.format(a.meta.scoped) + ".";
+    $("m-dom").textContent = intFmt.format(noDom) + " sales are missing a list date, a contract date or both, so " +
+      intFmt.format(c - noDom) + " have a days-on-market figure.";
+    $("m-date").textContent = intFmt.format(noDate) + " sales have no sale date, so they are left out of anything by year or month. The sale dates run from " +
+      longDate(info.firstDate) + " to " + longDate(info.lastDate) + ".";
+  }
+
+  window.siteAnswers = {};
+  window.siteDataPromise.then(function (data) {
+    chartsAvailable = typeof window.Chart !== "undefined";
+    if (!chartsAvailable) {
+      var s = $("report-status");
+      s.textContent = "The charts could not be loaded. Every answer is still written out, and each section's table has the numbers.";
+      s.classList.add("error");
+    } else {
+      $("report-status").textContent = "";
+    }
+    prepare(data);
+    var fixed = computeFixed();
+    ["q1", "q2", "q3", "q4", "q5", "q6"].forEach(function (q) { window.siteAnswers[q] = fixed[q]; });
+    renderFixed(fixed);
+    fillMethods(fixed);
+    buildSettings();
+    renderQ7();
+    renderQ8();
+    renderQ9();
+    renderQ10();
+    document.documentElement.dataset.ready = "true";
+  }).catch(function (err) {
+    if (window.console) console.error(err);
+    var s = $("report-status");
+    s.textContent = "Could not load the data (" + err.message + "). Try reloading the page.";
+    s.classList.add("error");
+  });
+})();

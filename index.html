@@ -4,12 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Which college town is the best deal?</title>
-  <meta name="description" content="Home sales around 11 university campuses: sales, median price, days on market and distance to campus, computed from the College-town home sales dataset.">
+  <meta name="description" content="Ten questions about 35,442 home sales around 11 university campuses, answered from the College-town home sales dataset.">
   <!-- An empty icon, so the browser doesn't log an error looking for favicon.ico -->
   <link rel="icon" href="data:,">
+  <!-- Source Sans 3 from Google Fonts (SIL Open Font License) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;display=swap">
   <link rel="stylesheet" href="assets/dashboard.css">
+  <link rel="stylesheet" href="assets/report.css">
   <!-- Chart.js 4.4.1 (MIT License), pinned version from cdnjs -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer></script>
+  <script src="assets/report.js" defer></script>
   <script src="assets/dashboard.js" defer></script>
 </head>
 <body>
@@ -18,108 +24,251 @@
     <p class="intro">
       <span id="intro-sales">Completed</span> home sales around
       <span id="intro-campuses">several</span> university campuses<span id="intro-range"></span>.
-      Pick a campus to compare how much homes sell for, how fast they go under contract and how
-      far they are from campus. Every number below is computed in your browser from the dataset.
+      This report asks ten questions about price, speed of sale, taxes and distance to campus.
+      Questions 1 to 6 use the whole dataset. In questions 7 to 10 you choose the settings.
+      Every number is computed in your browser from the dataset.
     </p>
+    <nav class="toc" aria-label="Questions">
+      <a href="#q1">Q1</a><a href="#q2">Q2</a><a href="#q3">Q3</a><a href="#q4">Q4</a><a href="#q5">Q5</a>
+      <a href="#q6">Q6</a><a href="#q7">Q7</a><a href="#q8">Q8</a><a href="#q9">Q9</a><a href="#q10">Q10</a>
+      <a href="#explore">Explore</a><a href="#methods">Data and methods</a>
+    </nav>
+    <p id="report-status" class="status" role="status">Loading data…</p>
   </header>
 
   <main>
-    <section class="controls" aria-label="Filters">
-      <label for="campus">Campus</label>
-      <select id="campus" disabled>
-        <option value="">Loading…</option>
-      </select>
+    <!-- ===== Q1 to Q6: the whole dataset ===== -->
+    <section class="q" id="q1" aria-labelledby="q1-title">
+      <p class="q-label">Q1</p>
+      <h2 id="q1-title">Which city has the highest median sale price?</h2>
+      <p class="answer" id="q1-answer" aria-live="polite"></p>
+      <p class="scope" id="q1-scope"></p>
+      <div class="chart-box" id="q1-box"><canvas id="q1-chart" role="img" aria-label="Horizontal bar chart of median sale price by city, highest first. The answer is highlighted. The numbers are in the table below."></canvas></div>
+      <details class="table-view"><summary>Show the numbers as a table</summary><table id="q1-table"></table></details>
     </section>
 
-    <p id="status" class="status" role="status">Loading data…</p>
-
-    <section class="cards" aria-label="Key figures" aria-live="polite">
-      <article class="card">
-        <h2 class="card-label">Sales</h2>
-        <p class="card-value" id="value-sales">–</p>
-        <p class="card-note" id="note-sales"></p>
-      </article>
-      <article class="card">
-        <h2 class="card-label">Median sale price</h2>
-        <p class="card-value" id="value-price">–</p>
-        <p class="card-note" id="note-price"></p>
-      </article>
-      <article class="card">
-        <h2 class="card-label">Median days on market</h2>
-        <p class="card-value" id="value-dom">–</p>
-        <p class="card-note" id="note-dom"></p>
-      </article>
-      <article class="card">
-        <h2 class="card-label">Median miles to campus</h2>
-        <p class="card-value" id="value-miles">–</p>
-        <p class="card-note" id="note-miles"></p>
-      </article>
+    <section class="q" id="q2" aria-labelledby="q2-title">
+      <p class="q-label">Q2</p>
+      <h2 id="q2-title">In which city is the mean sale price furthest above the median?</h2>
+      <p class="answer" id="q2-answer" aria-live="polite"></p>
+      <p class="scope" id="q2-scope"></p>
+      <div class="chart-box" id="q2-box"><canvas id="q2-chart" role="img" aria-label="Horizontal bar chart of how far each city's mean sale price is above its median, largest first. The numbers are in the table below."></canvas></div>
+      <details class="table-view"><summary>Show the numbers as a table</summary><table id="q2-table"></table></details>
     </section>
 
-    <section class="charts" aria-label="Charts">
-      <p id="chart-status" class="status" role="status"></p>
-
-      <figure class="chart-card">
-        <h2 class="chart-title" id="title-city">Median sale price by city</h2>
-        <p class="chart-subtitle">Median sale price of sales from $10,000 to $5,000,000, by city.</p>
-        <div class="chart-box" id="box-city">
-          <canvas id="chart-city" role="img" aria-label="Bar chart of median sale price by city. The same numbers are in the table below."></canvas>
-        </div>
-        <details class="table-view">
-          <summary>Show the numbers as a table</summary>
-          <table id="table-city"></table>
-        </details>
-      </figure>
-
-      <figure class="chart-card">
-        <h2 class="chart-title" id="title-scatter">Sale price and miles to campus</h2>
-        <p class="chart-subtitle" id="subtitle-scatter">Each dot is one sale from $10,000 to $5,000,000.</p>
-        <div class="chart-box chart-box-scatter">
-          <canvas id="chart-scatter" role="img" aria-label="Scatter chart of sale price against miles to campus, one dot per sale. A summary by distance is in the table below."></canvas>
-        </div>
-        <details class="table-view">
-          <summary>Show the numbers as a table</summary>
-          <table id="table-scatter"></table>
-        </details>
-      </figure>
-
-      <figure class="chart-card">
-        <h2 class="chart-title" id="title-month">Sales per month</h2>
-        <p class="chart-subtitle">Number of sales by the month the sale closed. Hollow dots and dashed lines mark partial months.</p>
-        <div class="chart-box">
-          <canvas id="chart-month" role="img" aria-label="Line chart of the number of sales per month. The same numbers are in the table below."></canvas>
-        </div>
-        <details class="table-view">
-          <summary>Show the numbers as a table</summary>
-          <table id="table-month"></table>
-        </details>
-      </figure>
-
-      <p class="chart-note" id="chart-note">
-        <strong>About these charts.</strong> The bar chart and the scatter chart use the same price
-        rule as the median price card: only sales from $10,000 to $5,000,000.
-        <span id="note-charts-price"></span>
-        The sales-per-month chart counts sales the same way as the Sales card, by the date the
-        sale closed. <span id="note-charts-month"></span>
-        The first and last months are partial months: the data starts partway through the first
-        and ends partway through the last, so they do not cover a whole month of sales.
-      </p>
+    <section class="q" id="q3" aria-labelledby="q3-title">
+      <p class="q-label">Q3</p>
+      <h2 id="q3-title">Does leaving out impossible prices change how cities rank by mean sale price?</h2>
+      <p class="answer" id="q3-answer" aria-live="polite"></p>
+      <p class="scope" id="q3-scope"></p>
+      <div class="chart-box" id="q3-box"><canvas id="q3-chart" role="img" aria-label="Slope chart: each city's rank by mean sale price with all rows on the left and with the price scope on the right. Cities that change rank are highlighted. The numbers are in the table below."></canvas></div>
+      <details class="table-view"><summary>Show the numbers as a table</summary><table id="q3-table"></table></details>
     </section>
 
-    <section class="rules" aria-labelledby="rules-title">
-      <h2 id="rules-title">How these numbers are computed</h2>
+    <section class="q" id="q4" aria-labelledby="q4-title">
+      <p class="q-label">Q4</p>
+      <h2 id="q4-title">Which campus area's median sale price changed most from 2024 to 2025, and where did it fall?</h2>
+      <p class="answer" id="q4-answer" aria-live="polite"></p>
+      <p class="scope" id="q4-scope"></p>
+      <div class="chart-box" id="q4-box"><canvas id="q4-chart" role="img" aria-label="Horizontal bar chart of the percent change in median sale price from 2024 to 2025 by campus area. The numbers are in the table below."></canvas></div>
+      <details class="table-view"><summary>Show the numbers as a table</summary><table id="q4-table"></table></details>
+    </section>
+
+    <section class="q" id="q5" aria-labelledby="q5-title">
+      <p class="q-label">Q5</p>
+      <h2 id="q5-title">Which campus area sells slowest and which sells fastest?</h2>
+      <p class="answer" id="q5-answer" aria-live="polite"></p>
+      <p class="scope" id="q5-scope"></p>
+      <div class="chart-box" id="q5-box"><canvas id="q5-chart" role="img" aria-label="Horizontal bar chart of median days on market by campus area, slowest first. The numbers are in the table below."></canvas></div>
+      <details class="table-view"><summary>Show the numbers as a table</summary><table id="q5-table"></table></details>
+    </section>
+
+    <section class="q" id="q6" aria-labelledby="q6-title">
+      <p class="q-label">Q6</p>
+      <h2 id="q6-title">Where is property tax highest and lowest compared with the sale price?</h2>
+      <p class="answer" id="q6-answer" aria-live="polite"></p>
+      <p class="scope" id="q6-scope"></p>
+      <div class="chart-box" id="q6-box"><canvas id="q6-chart" role="img" aria-label="Horizontal bar chart of total annual tax as a percent of total sale price by campus area. The numbers are in the table below."></canvas></div>
+      <details class="table-view"><summary>Show the numbers as a table</summary><table id="q6-table"></table></details>
+    </section>
+
+    <!-- ===== Q7 to Q10: the visitor's settings ===== -->
+    <section class="q" id="q7" aria-labelledby="q7-title">
+      <p class="q-label">Q7 <span class="tag">You choose</span></p>
+      <h2 id="q7-title">For a number of bedrooms, which city has the lowest median sale price?</h2>
+      <div class="settings">
+        <label>Bedrooms (exactly)<select id="q7-beds" disabled></select></label>
+      </div>
+      <p class="answer" id="q7-answer" aria-live="polite"></p>
+      <p class="scope">Price scope: sales from $10,000 to $5,000,000 with exactly that number of bedrooms. Every city with such sales is shown.</p>
+      <p class="empty" id="q7-empty" role="status" hidden></p>
+      <div class="chart-box" id="q7-box"><canvas id="q7-chart" role="img" aria-label="Horizontal bar chart of median sale price by city for the chosen number of bedrooms, lowest first. The numbers are in the table below."></canvas></div>
+      <details class="table-view"><summary>Show the numbers as a table</summary><table id="q7-table"></table></details>
+    </section>
+
+    <section class="q" id="q8" aria-labelledby="q8-title">
+      <p class="q-label">Q8 <span class="tag">You choose</span></p>
+      <h2 id="q8-title">For a price range, which city has the shortest median days on market?</h2>
+      <div class="settings">
+        <label>Minimum price ($)<input id="q8-min" type="number" inputmode="numeric" min="0" step="10000" value="200000" disabled></label>
+        <label>Maximum price ($)<input id="q8-max" type="number" inputmode="numeric" min="0" step="10000" value="400000" disabled></label>
+      </div>
+      <p class="answer" id="q8-answer" aria-live="polite"></p>
+      <p class="scope">Sales in the range, inside the price scope of $10,000 to $5,000,000, with both a list date and a contract date. Both ends of the range are included. Leave a box empty for no limit.</p>
+      <p class="empty" id="q8-empty" role="status" hidden></p>
+      <div class="chart-box" id="q8-box"><canvas id="q8-chart" role="img" aria-label="Horizontal bar chart of median days on market by city for the chosen price range, shortest first. The numbers are in the table below."></canvas></div>
+      <details class="table-view"><summary>Show the numbers as a table</summary><table id="q8-table"></table></details>
+    </section>
+
+    <section class="q" id="q9" aria-labelledby="q9-title">
+      <p class="q-label">Q9 <span class="tag">You choose</span></p>
+      <h2 id="q9-title">For a city and a year, how many sales were recorded each month?</h2>
+      <div class="settings">
+        <label>City<select id="q9-city" disabled></select></label>
+        <label>Year<select id="q9-year" disabled></select></label>
+      </div>
+      <p class="answer" id="q9-answer" aria-live="polite"></p>
+      <p class="scope">All sales with a sale date, at any price, by the month the sale closed.</p>
+      <p class="empty" id="q9-empty" role="status" hidden></p>
+      <div class="chart-box" id="q9-box"><canvas id="q9-chart" role="img" aria-label="Column chart of sales per month, January to December, for the chosen city and year. The busiest month is highlighted. The numbers are in the table below."></canvas></div>
+      <details class="table-view"><summary>Show the numbers as a table</summary><table id="q9-table"></table></details>
+    </section>
+
+    <section class="q" id="q10" aria-labelledby="q10-title">
+      <p class="q-label">Q10 <span class="tag">You choose</span></p>
+      <h2 id="q10-title">Within a budget, how far from campus are the homes, and how many are there?</h2>
+      <div class="settings">
+        <label class="wide">Campus area<select id="q10-campus" disabled></select></label>
+        <label>Maximum budget ($)<input id="q10-budget" type="number" inputmode="numeric" min="0" step="10000" value="300000" disabled></label>
+        <label>Minimum bedrooms<input id="q10-beds" type="number" inputmode="numeric" min="0" step="1" value="3" disabled></label>
+      </div>
+      <p class="answer" id="q10-answer" aria-live="polite"></p>
+      <p class="scope">Sales in the campus area at or under the budget, with at least that many bedrooms, inside the price scope of $10,000 to $5,000,000. Distance is straight-line miles to campus.</p>
+      <p class="empty" id="q10-empty" role="status" hidden></p>
+      <div class="chart-box" id="q10-box"><canvas id="q10-chart" role="img" aria-label="Histogram of miles to campus for the matching sales, in 1-mile bins. The bin that holds the median is highlighted. The numbers are in the table below."></canvas></div>
+      <details class="table-view"><summary>Show the numbers as a table</summary><table id="q10-table"></table></details>
+    </section>
+
+    <!-- ===== Explore: the Part 1 dashboard ===== -->
+    <section class="explore" id="explore" aria-labelledby="explore-title">
+      <h2 id="explore-title">Explore by campus</h2>
+      <p class="scope">Pick a campus to see its key figures and three charts.</p>
+
+      <div class="controls">
+        <label for="campus">Campus</label>
+        <select id="campus" disabled>
+          <option value="">Loading…</option>
+        </select>
+      </div>
+
+      <p id="status" class="status" role="status">Loading data…</p>
+
+      <section class="cards" aria-label="Key figures" aria-live="polite">
+        <article class="card">
+          <h3 class="card-label">Sales</h3>
+          <p class="card-value" id="value-sales">–</p>
+          <p class="card-note" id="note-sales"></p>
+        </article>
+        <article class="card">
+          <h3 class="card-label">Median sale price</h3>
+          <p class="card-value" id="value-price">–</p>
+          <p class="card-note" id="note-price"></p>
+        </article>
+        <article class="card">
+          <h3 class="card-label">Median days on market</h3>
+          <p class="card-value" id="value-dom">–</p>
+          <p class="card-note" id="note-dom"></p>
+        </article>
+        <article class="card">
+          <h3 class="card-label">Median miles to campus</h3>
+          <p class="card-value" id="value-miles">–</p>
+          <p class="card-note" id="note-miles"></p>
+        </article>
+      </section>
+
+      <section class="charts" aria-label="Charts">
+        <p id="chart-status" class="status" role="status"></p>
+
+        <figure class="chart-card">
+          <h3 class="chart-title" id="title-city">Median sale price by city</h3>
+          <p class="chart-subtitle">Median sale price of sales from $10,000 to $5,000,000, by city.</p>
+          <div class="chart-box" id="box-city">
+            <canvas id="chart-city" role="img" aria-label="Bar chart of median sale price by city. The same numbers are in the table below."></canvas>
+          </div>
+          <details class="table-view">
+            <summary>Show the numbers as a table</summary>
+            <table id="table-city"></table>
+          </details>
+        </figure>
+
+        <figure class="chart-card">
+          <h3 class="chart-title" id="title-scatter">Sale price and miles to campus</h3>
+          <p class="chart-subtitle" id="subtitle-scatter">Each dot is one sale from $10,000 to $5,000,000.</p>
+          <div class="chart-box chart-box-scatter">
+            <canvas id="chart-scatter" role="img" aria-label="Scatter chart of sale price against miles to campus, one dot per sale. A summary by distance is in the table below."></canvas>
+          </div>
+          <details class="table-view">
+            <summary>Show the numbers as a table</summary>
+            <table id="table-scatter"></table>
+          </details>
+        </figure>
+
+        <figure class="chart-card">
+          <h3 class="chart-title" id="title-month">Sales per month</h3>
+          <p class="chart-subtitle">Number of sales by the month the sale closed. Hollow dots and dashed lines mark partial months.</p>
+          <div class="chart-box">
+            <canvas id="chart-month" role="img" aria-label="Line chart of the number of sales per month. The same numbers are in the table below."></canvas>
+          </div>
+          <details class="table-view">
+            <summary>Show the numbers as a table</summary>
+            <table id="table-month"></table>
+          </details>
+        </figure>
+
+        <p class="chart-note" id="chart-note">
+          <strong>About these charts.</strong> The bar chart and the scatter chart use the same price
+          rule as the median price card: only sales from $10,000 to $5,000,000.
+          <span id="note-charts-price"></span>
+          The sales-per-month chart counts sales the same way as the Sales card, by the date the
+          sale closed. <span id="note-charts-month"></span>
+          The first and last months are partial months: the data starts partway through the first
+          and ends partway through the last, so they do not cover a whole month of sales.
+        </p>
+        <p class="chart-note">
+          <strong>For the selected campus.</strong> <span id="rule-price"></span>
+          <span id="rule-dom"></span>
+        </p>
+      </section>
+    </section>
+
+    <!-- ===== Data and methods ===== -->
+    <section class="rules" id="methods" aria-labelledby="rules-title">
+      <h2 id="rules-title">Data and methods</h2>
       <ul>
-        <li><strong>Medians, not averages.</strong> A few extreme sales would pull an average far
-          from a typical home, so every figure is a median.</li>
-        <li><strong>Price rule.</strong> Price figures use only sales from $10,000 to $5,000,000.
-          Sales outside that range are implausible for a home in these towns.
-          <span id="rule-price"></span></li>
+        <li><strong>Medians, not averages.</strong> Every figure is a median, except where a
+          question asks for a mean (Q2 and Q3). A few extreme sales would pull an average far from
+          a typical home. For an even number of sales, the median is halfway between the two
+          middle values.</li>
+        <li><strong>Price scope.</strong> Price figures use only sales from $10,000 to $5,000,000,
+          both ends included. Sales outside that range are implausible for a home in these towns.
+          <span id="m-price"></span> Q2, Q3 and Q9 use all rows instead, and Q3 compares the two.
+          In Q7, Q8 and Q10 the price scope still applies when you type a wider range or a higher
+          budget.</li>
         <li><strong>Days on market</strong> is the contract date minus the list date: the time
           from listing to an accepted offer. Sales missing either date are skipped, never counted
-          as zero. <span id="rule-dom"></span> Many skipped sales never had a public listing
+          as zero. <span id="m-dom"></span> Many skipped sales never had a public listing
           (off-market or builder sales), so this figure describes homes that were listed.</li>
-        <li><strong>Miles to campus</strong> is the straight-line distance to the nearest
-          campus's landmark, not driving distance. It uses every sale.</li>
+        <li><strong>Blanks stay blank.</strong> A missing value is left out of a figure, never
+          treated as 0 or "no". <span id="m-date"></span></li>
+        <li><strong>Cities and campus areas.</strong> A city is the city and state together, such
+          as Champaign, IL. A campus area is the nearest university, as recorded in the data.
+          Years and months come from the date the sale closed.</li>
+        <li><strong>Property tax (Q6)</strong> uses sales in the price scope with an annual tax
+          above $0 and below 10% of the sale price. Tax bills outside that range are implausible.</li>
+        <li><strong>Miles to campus</strong> is the straight-line distance to the campus's
+          landmark, not driving distance.</li>
+        <li><strong>Ties are reported.</strong> When cities or areas share the top or bottom
+          value, all of them are named and highlighted.</li>
         <li><strong>Every sale counts.</strong> Each sale is identified by its listing ID. Sales
           that share a street address (such as units in one condo building) are separate sales
           and are all kept.</li>
@@ -127,13 +276,11 @@
           type. Living area and lot size are not needed for any figure here, and home type is
           unreliable in this dataset.</li>
       </ul>
+      <p class="citation">Data: College-town home sales dataset, version 1.0 (2026). University of
+        Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected
+        March 2026. Values are as reported by the collection source, not verified against county
+        records.</p>
     </section>
   </main>
-
-  <footer>
-    <p>Data: College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte
-      Foundation Center for Business Emerging Technologies. Data collected March 2026. Values are
-      as reported by the collection source, not verified against county records.</p>
-  </footer>
 </body>
 </html>
