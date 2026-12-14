@@ -83,18 +83,27 @@ The first sale in the data closed on 27 March 2023 and the last on 25 March 2026
 
 The values are as reported by the collection source in March 2026, and they have not been checked against county records.
 
-## Rebuilding the dashboard data
+## Rebuilding the data file and the answer key
 
-The dashboard reads `data/dashboard_data.json`, a smaller file made from `data/college_town_home_sales.csv`. It keeps only the fields the dashboard uses (`listing_id`, city, campus, miles to campus, sale price, sale month and days on market) for all 35,442 rows. No rows are removed. The page applies the price rule and the days-on-market rule itself. The five dataset files are never changed.
+The site reads `data/dashboard_data.json`, made from `data/college_town_home_sales.csv` by `scripts/build_dashboard_data.py`. It keeps all 35,442 rows, one per `listing_id`, and no rows are removed. It holds only the fields the site uses: city and state, campus area, sale price, sale date and month, days on market, bedrooms, year built, miles to campus, latitude and longitude, annual tax, and the garage, basement and fireplace columns. Blanks stay blank (`null`), never 0 or "no". The page applies the price rule and the days-on-market rule itself. The five dataset files are never changed.
 
-To rebuild the file and check it, run these from the repository root. They need Python 3 and no extra packages:
+Run these from the repository root. They need Python 3 and no extra packages:
 
 ```bash
 python3 scripts/build_dashboard_data.py
+```
+
+```bash
+python3 scripts/answer_key.py
+```
+
+```bash
 python3 scripts/check_dashboard.py
 ```
 
-`check_dashboard.py` recomputes every dashboard figure from `data/college_town_home_sales.sqlite`, for "All" and for each campus. It compares them with the JSON and prints "OK" or lists the differences.
+- `build_dashboard_data.py` rewrites `data/dashboard_data.json` from the CSV.
+- `answer_key.py` prints the answers to Q1 to Q6, and to Q7 to Q10 for a few example settings. It computes them from `data/college_town_home_sales.sqlite` with SQL, not from the JSON, and lists its rules at the top.
+- `check_dashboard.py` checks that every field in the JSON equals the SQLite value for the same `listing_id`, blanks included. It then recomputes the dashboard figures and the Q1 to Q10 answers from the JSON and compares them with the SQLite results. It prints "OK" or lists the differences.
 
 ## Tools we used
 
