@@ -34,6 +34,24 @@
     }
   };
 
+  // Dollar boxes (Q8, Q10 and Explore) are text boxes that show commas,
+  // such as 10,000 and 5,000,000. The scripts and the page address use the
+  // plain number: parse("10,000") is "10000". Shared with assets/explore.js.
+  window.siteMoney = window.siteMoney || {
+    parse: function (text) { return String(text).replace(/[\s,$]/g, ""); },
+    format: function (text) {
+      var plain = this.parse(text);
+      if (!/^\d+(\.\d+)?$/.test(plain)) return String(text).trim();
+      return Number(plain).toLocaleString("en-US", { maximumFractionDigits: 2 });
+    },
+    // Shows commas when the visitor leaves the box (not while typing).
+    attach: function (el) {
+      var self = this;
+      el.value = self.format(el.value);
+      el.addEventListener("change", function () { el.value = self.format(el.value); });
+    }
+  };
+
   // One download, shared with assets/explore.js (the Explore section).
   window.siteDataPromise = window.siteDataPromise || fetch(DATA_URL).then(function (r) {
     if (!r.ok) throw new Error("HTTP " + r.status);
@@ -236,6 +254,8 @@
   // theme change, before the charts are redrawn).
   function themeTooltips() {
     if (!chartsAvailable) return;
+    Chart.defaults.font.family = cssVar("--font-body");
+    Chart.defaults.color = cssVar("--text-secondary");
     var t = Chart.defaults.plugins.tooltip;
     t.backgroundColor = cssVar("--tooltip-bg");
     t.titleColor = cssVar("--tooltip-text");
@@ -658,7 +678,8 @@
   // Reads a number input: blank means "no limit" (the fallback value).
   function readNumber(id, fallback) {
     var el = $(id);
-    var v = el.value.trim() === "" ? fallback : Number(el.value);
+    var plain = window.siteMoney.parse(el.value);
+    var v = plain === "" ? fallback : Number(plain);
     return isFinite(v) || v === Infinity ? v : fallback;
   }
 
@@ -829,6 +850,7 @@
       var v = siteUrl.get(pair[1]);
       if (v !== null) $(pair[0]).value = v;   // "" (an empty box) is kept as empty
     });
+    ["q8-min", "q8-max", "q10-budget"].forEach(function (id) { window.siteMoney.attach($(id)); });
 
     [["q7-beds", renderQ7], ["q8-min", renderQ8], ["q8-max", renderQ8], ["q9-city", renderQ9],
       ["q9-year", renderQ9], ["q10-campus", renderQ10], ["q10-budget", renderQ10], ["q10-beds", renderQ10]]
@@ -855,7 +877,7 @@
     });
     var url = new URL(window.location.href);
     [["q8-min", "q8min"], ["q8-max", "q8max"], ["q10-budget", "q10b"], ["q10-beds", "q10beds"]].forEach(function (pair) {
-      url.searchParams.set(pair[1], $(pair[0]).value);
+      url.searchParams.set(pair[1], window.siteMoney.parse($(pair[0]).value));
     });
     window.history.replaceState(null, "", url);
   }

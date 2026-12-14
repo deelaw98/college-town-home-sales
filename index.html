@@ -13,13 +13,14 @@
     } catch (e) { /* storage blocked: follow the system setting */ }
   </script>
   <script src="assets/theme.js" defer></script>
+  <script src="assets/nav.js" defer></script>
   <!-- An empty icon, so the browser doesn't log an error looking for favicon.ico -->
   <link rel="icon" href="data:,">
   <!-- Source Sans 3 from Google Fonts (SIL Open Font License) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;display=swap">
-  <link rel="stylesheet" href="assets/dashboard.css">
+  <link rel="stylesheet" href="assets/site.css">
   <link rel="stylesheet" href="assets/report.css">
   <!-- Chart.js 4.4.1 (MIT License), pinned version from cdnjs -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer></script>
@@ -31,31 +32,47 @@
   <script src="assets/explore.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to the questions</a>
   <header class="page-header">
-    <div class="header-top">
+    <div class="wrap">
+      <p class="eyebrow">College-town home sales</p>
       <h1>Which college town is the best deal?</h1>
+      <p class="intro">
+        <span id="intro-sales">Completed</span> home sales around
+        <span id="intro-campuses">several</span> university campuses<span id="intro-range"></span>.
+        This report asks ten questions about price, speed of sale, taxes and distance to campus.
+        Questions 1 to 6 use the whole dataset. In questions 7 to 10 you choose the settings.
+        Every number is computed in your browser from the dataset.
+      </p>
+    </div>
+  </header>
+
+  <!-- Sticky navigation: every section, and the light/dark button. On a
+       phone the links open from the "Sections" button (assets/nav.js). -->
+  <nav class="site-nav" aria-label="Sections">
+    <div class="wrap">
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="toc">
+        <span>Sections<span class="nav-current" id="nav-current"></span></span>
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+      <ul class="toc" id="toc">
+        <li><a href="#q1">Q1</a></li><li><a href="#q2">Q2</a></li><li><a href="#q3">Q3</a></li><li><a href="#q4">Q4</a></li><li><a href="#q5">Q5</a></li>
+        <li><a href="#q6">Q6</a></li><li><a href="#q7">Q7</a></li><li><a href="#q8">Q8</a></li><li><a href="#q9">Q9</a></li><li><a href="#q10">Q10</a></li>
+        <li><a href="#insights" class="toc-wide toc-gap">Insights</a></li>
+        <li><a href="#explore" class="toc-wide">Explore the sales</a></li>
+        <li><a href="#methods" class="toc-wide">Data and methods</a></li>
+      </ul>
       <button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">
         <svg class="theme-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path id="theme-icon-path" fill="currentColor" d=""/></svg>
         <span id="theme-label">Dark mode</span>
       </button>
     </div>
-    <p class="intro">
-      <span id="intro-sales">Completed</span> home sales around
-      <span id="intro-campuses">several</span> university campuses<span id="intro-range"></span>.
-      This report asks ten questions about price, speed of sale, taxes and distance to campus.
-      Questions 1 to 6 use the whole dataset. In questions 7 to 10 you choose the settings.
-      Every number is computed in your browser from the dataset.
-    </p>
-    <nav class="toc" aria-label="Questions">
-      <a href="#q1">Q1</a><a href="#q2">Q2</a><a href="#q3">Q3</a><a href="#q4">Q4</a><a href="#q5">Q5</a>
-      <a href="#q6">Q6</a><a href="#q7">Q7</a><a href="#q8">Q8</a><a href="#q9">Q9</a><a href="#q10">Q10</a>
-      <a href="#insights">Insights</a><a href="#explore">Explore the sales</a><a href="#methods">Data and methods</a>
-    </nav>
-    <p id="report-status" class="status" role="status">Loading data…</p>
-  </header>
+  </nav>
 
-  <main>
+  <main class="wrap" id="main">
+    <p id="report-status" class="status" role="status">Loading data…</p>
     <!-- ===== Q1 to Q6: the whole dataset ===== -->
+    <p class="part-label part-first">Questions 1 to 6 · the whole dataset</p>
     <section class="q" id="q1" aria-labelledby="q1-title">
       <p class="q-label">Q1</p>
       <h2 id="q1-title">Which city has the highest median sale price? Show the median sale price of every city.</h2>
@@ -111,6 +128,7 @@
     </section>
 
     <!-- ===== Q7 to Q10: the visitor's settings ===== -->
+    <p class="part-label">Questions 7 to 10 · you choose the settings</p>
     <section class="q" id="q7" aria-labelledby="q7-title">
       <p class="q-label">Q7 <span class="tag">You choose</span></p>
       <h2 id="q7-title">For a selected number of bedrooms (exactly that number), which city has the lowest median sale price? Show every city's median sale price and number of sales for that bedroom count.</h2>
@@ -128,8 +146,8 @@
       <p class="q-label">Q8 <span class="tag">You choose</span></p>
       <h2 id="q8-title">For a selected price range, which city has the shortest median days on market? Show every city's median days on market and the number of sales used.</h2>
       <div class="settings">
-        <label>Minimum price ($)<input id="q8-min" type="number" inputmode="numeric" min="0" step="10000" value="200000" disabled></label>
-        <label>Maximum price ($)<input id="q8-max" type="number" inputmode="numeric" min="0" step="10000" value="400000" disabled></label>
+        <label>Minimum price ($)<input id="q8-min" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="No minimum" value="200,000" disabled></label>
+        <label>Maximum price ($)<input id="q8-max" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="No maximum" value="400,000" disabled></label>
       </div>
       <p class="answer" id="q8-answer" aria-live="polite"></p>
       <p class="scope">Sales in the range, inside the price scope of $10,000 to $5,000,000, with both a list date and a contract date. Both ends of the range are included. Leave a box empty for no limit.</p>
@@ -157,7 +175,7 @@
       <h2 id="q10-title">For a selected campus area, maximum budget, and minimum number of bedrooms, what is the median distance to campus (miles_to_campus), and how many sales meet the conditions?</h2>
       <div class="settings">
         <label class="wide">Campus area<select id="q10-campus" disabled></select></label>
-        <label>Maximum budget ($)<input id="q10-budget" type="number" inputmode="numeric" min="0" step="10000" value="300000" disabled></label>
+        <label>Maximum budget ($)<input id="q10-budget" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="No maximum" value="300,000" disabled></label>
         <label>Minimum bedrooms<input id="q10-beds" type="number" inputmode="numeric" min="0" step="1" value="3" disabled></label>
       </div>
       <p class="answer" id="q10-answer" aria-live="polite"></p>
@@ -168,6 +186,7 @@
     </section>
 
     <!-- ===== Insights ===== -->
+    <p class="part-label">What the data says</p>
     <section class="insights" id="insights" aria-labelledby="insights-title">
       <h2 id="insights-title">Insights</h2>
 
@@ -218,32 +237,34 @@
       <article class="insight" aria-labelledby="p2-title">
         <h3 id="p2-title">2. Working with a coding agent</h3>
         <p>I built this site with a coding agent instead of doing the analysis myself in pandas or
-          SQL in a Jupyter notebook. The biggest difference was where my time went: the agent wrote
-          the code, and my job was to decide what to build and to check what it produced.</p>
+          SQL in a Jupyter notebook. In a notebook I would write every groupby and median myself and
+          see each step and table. That is good for a quick one-off answer, and it makes me
+          understand the data deeply. With the agent I describe what I want and then check its
+          output. That is faster, but it means I must verify every number.</p>
         <p>Checking mattered. In Part 1 the agent said 6,400 rows were skipped for days on market.
           I checked the data description sheet (<span data-i="rows_all2">–</span> −
           <span data-i="dom_rows">–</span> = <span data-i="dom_skipped">–</span>), and the agent
-          confirmed it was an arithmetic slip. Then I relied on
-          <code>scripts/answer_key.py</code>, which the agent built to compute every answer from the
-          SQLite file, and on a second script that recomputes everything from the page's JSON
-          file. That let me check every number on the page against an independent source. The agent
-          also planted errors to prove the check can fail.</p>
-        <p>The agent found and fixed phone layout problems from its own screenshots: Q3 labels cut
-          off, a Q4 label overlapping and tables too wide. That would take me much longer by hand.
-          When the data disagreed with itself, it did not guess: <code>has_garage</code> is never
-          blank, while <code>garage_spaces</code> is blank on <span data-i="spaces_blank">–</span>
-          rows, and the agent flagged that for me to decide.</p>
-        <p>It has limits. Its sandbox could not load cdnjs, Google Fonts or the map tiles, so I had
-          to check the live site myself. That is how I found the map showing "API KEY REQUIRED" on
-          every tile after step 3. I merged one pull request per step and checked each one's
-          files.</p>
-        <p>I prefer the coding agent for this kind of project. It built a full interactive website
-          much faster than I could, so I spent my time analyzing the results and checking its
-          numbers instead of doing the slow, repetitive coding work myself.</p>
+          confirmed it was an arithmetic slip. I then checked every number against
+          <code>scripts/answer_key.py</code>, which computes each answer from the SQLite file, and
+          a second script that recomputes them from the JSON file. The agent also
+          planted errors to prove the check can fail.</p>
+        <p>The agent fixed phone layout problems from its own screenshots, such as cut-off Q3
+          labels and tables too wide. When the data disagreed with itself, it did not guess:
+          <code>has_garage</code> is never blank, while <code>garage_spaces</code> is blank on
+          <span data-i="spaces_blank">–</span> rows, and it flagged that for me to decide.</p>
+        <p>It has limits. Its sandbox could not load cdnjs, Google Fonts or the map tiles, so I
+          checked the live site myself and found the map showing "API KEY REQUIRED" on every tile
+          after step 3.</p>
+        <p>Building the filters, the map, the shareable link and dark mode from a notebook would be
+          much harder, because a notebook produces static output, not an interactive website. I
+          prefer the coding agent for this kind of project: it built the site much faster than I
+          could, so I spent my time analyzing results and checking numbers instead of doing
+          slow, repetitive coding.</p>
       </article>
     </section>
 
     <!-- ===== Explore the sales: filters, map, comparison and table ===== -->
+    <p class="part-label">Your own view</p>
     <section class="explore" id="explore" aria-labelledby="explore-title">
       <h2 id="explore-title">Explore the sales</h2>
       <p class="scope">Filter the sales to see the key numbers, a map, three charts, a side-by-side
@@ -258,8 +279,8 @@
         <label class="wide">Campus area or city<select id="f-area" disabled><option value="">All</option></select></label>
         <label>Year sold<select id="f-year" disabled><option value="">All years</option></select></label>
         <label>Bedrooms<select id="f-beds" disabled><option value="">Any</option></select></label>
-        <label>Minimum price ($)<input id="f-pmin" type="number" inputmode="numeric" min="0" step="10000" placeholder="10,000" disabled></label>
-        <label>Maximum price ($)<input id="f-pmax" type="number" inputmode="numeric" min="0" step="10000" placeholder="5,000,000" disabled></label>
+        <label>Minimum price ($)<input id="f-pmin" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="10,000" disabled></label>
+        <label>Maximum price ($)<input id="f-pmax" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="5,000,000" disabled></label>
 
         <label>Garage<select id="f-garage" disabled><option value="any">Any</option><option value="yes">Yes (1 or more spaces)</option><option value="no">No (0 spaces)</option><option value="unknown">Unknown (blank)</option></select></label>
         <label>Basement<select id="f-basement" disabled><option value="any">Any</option><option value="yes">Yes</option><option value="no">No</option><option value="unknown">Unknown (blank)</option></select></label>
@@ -347,6 +368,7 @@
     </section>
 
     <!-- ===== Data and methods ===== -->
+    <p class="part-label">How the numbers are made</p>
     <section class="rules" id="methods" aria-labelledby="rules-title">
       <h2 id="rules-title">Data and methods</h2>
       <ul>
