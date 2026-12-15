@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Which college town is the best deal?</title>
-  <meta name="description" content="Ten questions about 35,442 home sales around 11 university campuses, answered from the College-town home sales dataset.">
+  <title>Which college town is the best deal? · College-town home sales</title>
+  <meta name="description" content="Ten questions about completed home sales around university campuses, answered from the College-town home sales dataset, with charts, a map and filters.">
   <!-- Light or dark mode: a saved choice wins; otherwise the system setting is used. -->
   <script>
+    // Until the data has loaded, the page shows loading messages (site.css).
+    document.documentElement.classList.add("is-loading");
     try {
       var savedTheme = window.localStorage.getItem("site-theme");
       if (savedTheme === "light" || savedTheme === "dark") document.documentElement.setAttribute("data-theme", savedTheme);
@@ -15,7 +17,7 @@
   <script src="assets/theme.js" defer></script>
   <script src="assets/nav.js" defer></script>
   <!-- An empty icon, so the browser doesn't log an error looking for favicon.ico -->
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <!-- Source Sans 3 from Google Fonts (SIL Open Font License) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -71,7 +73,7 @@
   </nav>
 
   <main class="wrap" id="main">
-    <p id="report-status" class="status" role="status">Loading data…</p>
+    <p id="report-status" class="status notice" role="status">Loading the sales data… The answers, charts and map will appear in a moment.</p>
     <!-- ===== Q1 to Q6: the whole dataset ===== -->
     <p class="part-label part-first">Questions 1 to 6 · the whole dataset</p>
     <section class="q" id="q1" aria-labelledby="q1-title">
@@ -170,7 +172,7 @@
       <h2 id="q9-title">For a selected city and year, how many sales were recorded in each month, January to December? Use all rows with a sale date. Identify the month with the most sales.</h2>
       <div class="settings">
         <label>City<select id="q9-city" disabled></select></label>
-        <label>Year<select id="q9-year" disabled></select></label>
+        <label>Year sold<select id="q9-year" disabled></select></label>
       </div>
       <p class="answer" id="q9-answer" aria-live="polite"></p>
       <p class="scope">All sales with a sale date, at any price, by the month the sale closed.</p>
@@ -200,20 +202,21 @@
     <p class="part-label">What the data says</p>
     <section class="insights" id="insights" aria-labelledby="insights-title">
       <h2 id="insights-title">Insights</h2>
+      <p class="failed-note">The insights need the sales data, which did not load. Reload the page to try again.</p>
 
       <article class="insight" aria-labelledby="p1-title">
         <h3 id="p1-title">1. Data quality: impossible prices</h3>
         <p>Some sale prices in this dataset are impossible for a home in these towns: the lowest
           is <span data-i="min_price">–</span> and the highest is <span data-i="max_price">–</span>.
-          So most price figures on this site use a <strong>price rule</strong>: only sales from
-          $10,000 to $5,000,000, both ends included. The rule leaves out <span data-i="excluded">–</span>
+          So most price figures on this site use a <strong>price scope</strong>: only sales from
+          $10,000 to $5,000,000, both ends included. The scope leaves out <span data-i="excluded">–</span>
           of <span data-i="rows_all">–</span> sales (<span data-i="excluded_pct">–</span>):
           <span data-i="under">–</span> under $10,000 (<span data-i="under_1000">–</span> of them
           under $1,000, including <span data-i="zero">–</span> at $0) and <span data-i="over">–</span>
           over $5,000,000.</p>
         <p>That is a small share of the sales, but it moves the means. Across all cities, the mean
           sale price falls from <span data-i="mean_all">–</span> with all rows to
-          <span data-i="mean_rule">–</span> with the rule, while the median stays at
+          <span data-i="mean_rule">–</span> with the price scope, while the median stays at
           <span data-i="median_all">–</span>. In <span data-i="city">–</span>, the mean falls from
           <span data-i="city_mean_all">–</span> to <span data-i="city_mean_rule">–</span>, and the
           median stays at <span data-i="city_median_all">–</span>.</p>
@@ -222,7 +225,7 @@
           which is why it has the largest gap between mean and median
           (<span data-i="city_gap_all">–</span>). Without that one sale its gap would be
           <span data-i="gap_without_top">–</span>, and <span data-i="largest_without_top">–</span>
-          would have the largest gap. With the full price rule, the gap is
+          would have the largest gap. With the price scope, the gap is
           <span data-i="city_gap_rule">–</span> and <span data-i="largest_rule">–</span> has the
           largest (<span data-i="largest_rule_gap">–</span>).</p>
         <p><span data-i="rank_text">–</span> Because a handful of sales can move a mean this much,
@@ -230,17 +233,17 @@
 
         <div class="table-scroll">
           <table class="insight-table" id="p1-table">
-            <caption>Before and after the price rule</caption>
-            <thead><tr><th scope="col">Figure</th><th scope="col" class="num">All rows</th><th scope="col" class="num">Price rule</th></tr></thead>
+            <caption>Before and after the price scope</caption>
+            <thead><tr><th scope="col">Figure</th><th scope="col" class="num">All rows</th><th scope="col" class="num">Price scope</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
 
         <div class="chart-card insight-chart">
-          <h4 class="chart-title" id="p1-chart-title">How the price rule changes each city's mean sale price</h4>
-          <p class="chart-subtitle">Mean with the price rule minus mean with all rows, in US dollars. The two largest drops are highlighted.</p>
+          <h4 class="chart-title" id="p1-chart-title">How the price scope changes each city's mean sale price</h4>
+          <p class="chart-subtitle">Mean with the price scope minus mean with all rows, in US dollars. The two largest drops are highlighted.</p>
           <p class="chart-note" id="p1-chart-note"></p>
-          <div class="chart-box" id="p1-box"><canvas id="p1-chart" role="img" aria-label="Horizontal bar chart of the change in each city's mean sale price when the price rule is applied. The numbers are in the table below the chart."></canvas></div>
+          <div class="chart-box" id="p1-box"><canvas id="p1-chart" role="img" aria-label="Horizontal bar chart of the change in each city's mean sale price when the price scope is applied. The numbers are in the table below the chart."></canvas></div>
           <details class="table-view"><summary>Show the numbers as a table</summary><table id="p1-city-table"></table></details>
         </div>
       </article>
@@ -279,12 +282,13 @@
     <section class="explore" id="explore" aria-labelledby="explore-title">
       <h2 id="explore-title">Explore the sales</h2>
       <p class="scope">Filter the sales to see the key numbers, a map, three charts, a side-by-side
-        comparison and a table. The price rule always applies: only sales from $10,000 to
+        comparison and a table. The price scope always applies: only sales from $10,000 to
         $5,000,000. These filters never change Q1 to Q6 above, and Q7 to Q10 keep their own
         settings. Every setting is saved in the page address, so you can copy the link to share
         this view.</p>
 
       <p id="explore-status" class="status" role="status">Loading the sales data…</p>
+      <p class="failed-note">Exploring needs the sales data, which did not load. Reload the page to try again.</p>
 
       <form class="filters" id="filters" aria-label="Filters" onsubmit="return false">
         <label class="wide">Campus area or city<select id="f-area" disabled><option value="">All</option></select></label>
@@ -368,7 +372,8 @@
       <section class="city-table" aria-labelledby="table-title">
         <h3 id="table-title">Every city, for the current filters</h3>
         <p class="scope">Click a column heading to sort. Cities with no matching sales are left out.</p>
-        <div class="table-scroll">
+        <p class="empty" id="table-empty" role="status" hidden>No city has sales that match these filters. Try removing a filter, or use Reset all filters.</p>
+        <div class="table-scroll" id="city-table-wrap">
           <table class="sortable" id="city-table">
             <caption class="visually-hidden">Sales, median sale price, median days on market and median miles to campus for each city, for the current filters</caption>
             <thead><tr></tr></thead>
@@ -405,7 +410,7 @@
           <code>garage_spaces</code> on many rows. <span id="m-garage"></span></li>
         <li><strong>Charts.</strong> Q1, Q2, Q4, Q5, Q6, Q7 and Q8 use horizontal bar charts,
           sorted so the answer is easy to find. Q3 uses a slope chart, from each city's rank with
-          all rows to its rank with the price rule. Q9 uses a column chart with one column per
+          all rows to its rank with the price scope. Q9 uses a column chart with one column per
           month. Q10 uses a histogram of miles to campus. In each chart the answer is highlighted
           in the accent color.</li>
         <li><strong>Cities and campus areas.</strong> A city is the city and state together, such
@@ -430,5 +435,15 @@
         records.</p>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p><strong>Data:</strong> College-town home sales dataset, version 1.0 (2026). University of
+        Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected
+        March 2026.</p>
+      <p>Built with Claude Code. Source code on
+        <a href="https://github.com/deelaw98/college-town-home-sales">GitHub</a>.</p>
+    </div>
+  </footer>
 </body>
 </html>

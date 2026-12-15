@@ -102,7 +102,7 @@
     return isFinite(v) ? v : null;
   }
 
-  // Turns the state into the filter used for every figure. The price rule
+  // Turns the state into the filter used for every figure. The price scope
   // always applies, so typed prices are kept inside $10,000 to $5,000,000.
   function currentFilter(skipArea) {
     var pmin = numberOrNull(state.pmin), pmax = numberOrNull(state.pmax);
@@ -412,7 +412,7 @@
       .sort(function (a, b) { return a.x - b.x || a.y - b.y; });
     // Both axes end just past the data: miles from 0 to the farthest sale,
     // price between the log-scale steps around the lowest and highest price.
-    var xs = SC.applyRange(axis("Miles to campus (straight line, miles)"),
+    var xs = SC.applyRange(axis("Miles to campus (straight line)"),
       SC.valueRange(points.map(function (p) { return p.x; }), { ticks: narrow ? 4 : 8 }),
       function (v) { return tickNum.format(v) + " mi"; });
     var ys = axis("Sale price (US dollars, log scale)");
@@ -515,23 +515,26 @@
       var h = document.createElement("h4");
       h.textContent = placeName(pair[0]);
       card.appendChild(h);
+      if (!pair[1].sales) {
+        // No numbers to compare, so say so instead of a list of dashes.
+        var p = document.createElement("p");
+        p.className = "card-empty";
+        p.textContent = "No sales here match the current filters. Try removing a filter, or pick another place.";
+        card.appendChild(p);
+        grid.appendChild(card);
+        return;
+      }
       var dl = document.createElement("dl");
       measures.forEach(function (ms) {
         var dt = document.createElement("dt");
         dt.textContent = ms[0];
         var dd = document.createElement("dd");
         var v = pair[1][ms[1]];
-        dd.textContent = pair[1].sales ? ms[2](v) : "–";
+        dd.textContent = ms[2](v);
         dl.appendChild(dt);
         dl.appendChild(dd);
       });
       card.appendChild(dl);
-      if (!pair[1].sales) {
-        var p = document.createElement("p");
-        p.className = "card-note";
-        p.textContent = "No sales here match the current filters.";
-        card.appendChild(p);
-      }
       grid.appendChild(card);
     });
     window.siteExplore.compare = {
@@ -619,6 +622,8 @@
         if (col.num) td.className = "num";
       });
     });
+    $("table-empty").hidden = cities.length > 0;
+    $("city-table-wrap").hidden = cities.length === 0;
     window.siteExplore.tableOrder = cities;
   }
 
@@ -656,14 +661,14 @@
 
     var notes = [];
     var pmin = numberOrNull(state.pmin), pmax = numberOrNull(state.pmax);
-    if (pmin !== null && pmin < PRICE_MIN) notes.push("Prices under $10,000 are outside the price rule, so the range starts at $10,000.");
-    if (pmax !== null && pmax > PRICE_MAX) notes.push("Prices over $5,000,000 are outside the price rule, so the range stops at $5,000,000.");
+    if (pmin !== null && pmin < PRICE_MIN) notes.push("Prices under $10,000 are outside the price scope, so the range starts at $10,000.");
+    if (pmax !== null && pmax > PRICE_MAX) notes.push("Prices over $5,000,000 are outside the price scope, so the range stops at $5,000,000.");
     $("filter-summary").textContent = "Showing: " + describe(f) + ". " + notes.join(" ");
 
     var problem = null;
     if (f.lo > f.hi) problem = pmin !== null && pmax !== null && pmin > pmax ?
       "The minimum price is above the maximum price. Lower the minimum or raise the maximum." :
-      "The price range is outside the price rule of $10,000 to $5,000,000. Try a range inside it.";
+      "The price range is outside the price scope of $10,000 to $5,000,000. Try a range inside it.";
     else if (f.mmin !== null && f.mmax !== null && f.mmin > f.mmax) problem = "The minimum distance is above the maximum distance.";
     else if (!result.sales) problem = "No sales match these filters. Try removing a filter, or use Reset all filters.";
 
@@ -757,7 +762,7 @@
   }).catch(function (err) {
     if (window.console) console.error(err);
     var s = $("explore-status");
-    s.textContent = "Could not load the data (" + err.message + "). Try reloading the page.";
+    s.textContent = "Sorry, the sales data could not be loaded. Reload the page to try again.";
     s.classList.add("error");
   });
 
