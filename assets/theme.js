@@ -35,7 +35,11 @@
   }
 
   function setTheme(theme) {
+    // Every color changes at once: hover fades are turned off for the switch.
+    root.classList.add("theme-switching");
     root.setAttribute("data-theme", theme);
+    void root.offsetWidth;   // apply the new colors before fades come back
+    window.requestAnimationFrame(function () { root.classList.remove("theme-switching"); });
     try { window.localStorage.setItem(KEY, theme); } catch (e) { /* not saved; still switches */ }
     announce();
   }

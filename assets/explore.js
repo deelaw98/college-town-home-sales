@@ -286,6 +286,7 @@
       var m = L.circleMarker(loc, { radius: 8, weight: 2 }).addTo(map);
       m.on("click", function () { selectCity(state.area === "c:" + city ? "" : "c:" + city); });
       m.cityName = city;
+      m.on("tooltipopen", function (e) { fitTooltip(e.tooltip); });
       markers[city] = m;
     });
     map.fitBounds(bounds, { padding: [24, 24] });
@@ -308,13 +309,42 @@
         radius: isSel ? 12 : 8
       });
       markers[city].unbindTooltip();
-      markers[city].bindTooltip(city + ": " + count(n, "sale", "sales") + " with the other filters" +
-        (isSel ? " (selected; click again to show all cities)" : ""));
+      // Short, two or three lines, so it fits a phone-sized map.
+      markers[city].bindTooltip("<strong>" + escapeHtml(city) + "</strong><br>" +
+        count(n, "sale matches", "sales match") + " the filters" +
+        (isSel ? "<br>Selected. Click again to show all." : ""), { direction: "right", offset: [12, 0] });
       if (isSel) markers[city].bringToFront();
     });
     $("map-reset").hidden = !selected;
     $("map-note").textContent = selected ? "Showing " + selected + " only (the large marker)." :
       "Click a city's marker to filter to that city. The Campus area or city list does the same.";
+  }
+
+  // Keeps a map tooltip inside the map: tries the side away from the nearer
+  // edge first, then above and below, and keeps the first that fits.
+  function fitTooltip(tip) {
+    var el = tip.getElement();
+    if (!el) return;
+    var box = map.getContainer().getBoundingClientRect();
+    var p = map.latLngToContainerPoint(tip.getLatLng());
+    var order = p.x < box.width / 2 ? ["right", "left", "top", "bottom"] : ["left", "right", "top", "bottom"];
+    if (p.y < box.height / 3) order = order.filter(function (d) { return d !== "top"; }).concat(["top"]);
+    var best = null;
+    var gap = { right: [12, 0], left: [-12, 0], top: [0, -12], bottom: [0, 12] };
+    function place(dir) { tip.options.direction = dir; tip.options.offset = L.point(gap[dir]); tip.update(); }
+    for (var i = 0; i < order.length; i++) {
+      place(order[i]);
+      var r = el.getBoundingClientRect();
+      var over = Math.max(0, box.left - r.left) + Math.max(0, r.right - box.right) +
+        Math.max(0, box.top - r.top) + Math.max(0, r.bottom - box.bottom);
+      if (!best || over < best.over) best = { dir: order[i], over: over };
+      if (over === 0) return;
+    }
+    place(best.dir);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
   }
 
   function selectCity(area) {
@@ -326,41 +356,45 @@
   // ---------- Charts (Chart.js) ----------
   var charts = {};
 
-  function axis(title) {
-    return {
-      title: { display: !!title, text: title, color: cssVar("--text-secondary"), font: { size: 12 } },
-      ticks: { color: cssVar("--text-secondary"), font: { size: 11 } },
-      grid: { color: cssVar("--grid") },
-      border: { color: cssVar("--axis") }
-    };
-  }
+  var SC = window.siteCharts;
+  function axis(title) { return SC.axis(title); }
+  function tickMoney(v) { return compactMoney.format(v); }
+  var tickNum = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
   function drawCharts(result, f) {
     if (typeof window.Chart === "undefined") {
       $("chart-status").textContent = "The charts could not be loaded. The numbers are still in the table below.";
       return;
     }
+    SC.theme();
     var series = cssVar("--series-1");
+    var narrow = window.innerWidth < 600;
     var cities = Object.keys(result.per_city).sort(function (a, b) {
       return result.per_city[b].median_price - result.per_city[a].median_price || (a < b ? -1 : 1);
     });
 
     // 1. Median price by city
-    $("box-city").style.height = Math.max(140, cities.length * 28 + 70) + "px";
-    var x = axis("Median sale price (US dollars)");
-    x.beginAtZero = true;
-    x.ticks.maxTicksLimit = window.innerWidth < 600 ? 4 : 8;
-    x.ticks.callback = function (v) { return compactMoney.format(v); };
-    var y = axis("");
+    // The highest and lowest cities (named in the title) use the accent color
+    // and are labeled; the others are quiet.
+    $("box-city").style.height = Math.max(150, cities.length * 28 + 80) + "px";
+    var values = cities.map(function (c) { return result.per_city[c].median_price; });
+    var highlight = cities.map(function (c, i) { return i === 0 || i === cities.length - 1; });
+    var accent = cssVar("--accent"), quiet = cssVar("--quiet");
+    var colors = highlight.map(function (h) { return h ? accent : quiet; });
+    var x = SC.applyRange(axis("Median sale price (US dollars)"),
+      SC.valueRange(values, { ticks: narrow ? 4 : 7 }), tickMoney);
+    var y = axis(narrow ? "" : "City");
     y.grid = { display: false };
     y.ticks.color = cssVar("--text-primary");
     y.ticks.autoSkip = false;
     if (charts.city) charts.city.destroy();
     charts.city = new Chart($("chart-city"), {
       type: "bar",
-      data: { labels: cities, datasets: [{ data: cities.map(function (c) { return result.per_city[c].median_price; }),
-        backgroundColor: series, borderRadius: 4, borderSkipped: "start", maxBarThickness: 22 }] },
+      data: { labels: cities, datasets: [{ data: values, highlight: highlight, format: money,
+        backgroundColor: colors, hoverBackgroundColor: colors, borderRadius: 4, borderSkipped: "start", maxBarThickness: 22 }] },
+      plugins: [SC.valueLabels],
       options: { responsive: true, maintainAspectRatio: false, animation: false, indexAxis: "y",
+        layout: { padding: { right: SC.labelRoom(values.filter(function (_, i) { return highlight[i]; }).map(money), true), left: 2 } },
         scales: { x: x, y: y },
         plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (item) {
           var c = cities[item.dataIndex];
@@ -376,14 +410,20 @@
     // 2. Scatter: every filtered sale, no sampling
     var points = result.rows.map(function (r) { return { x: r.miles, y: r.price }; })
       .sort(function (a, b) { return a.x - b.x || a.y - b.y; });
-    var xs = axis("Miles to campus (straight line)");
-    xs.min = 0;
+    // Both axes end just past the data: miles from 0 to the farthest sale,
+    // price between the log-scale steps around the lowest and highest price.
+    var xs = SC.applyRange(axis("Miles to campus (straight line, miles)"),
+      SC.valueRange(points.map(function (p) { return p.x; }), { ticks: narrow ? 4 : 8 }),
+      function (v) { return tickNum.format(v) + " mi"; });
     var ys = axis("Sale price (US dollars, log scale)");
     ys.type = "logarithmic";
-    ys.min = PRICE_MIN;
-    ys.max = PRICE_MAX;
+    var steps = [10000, 20000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000];
+    var lowPrice = points.reduce(function (m, p) { return Math.min(m, p.y); }, PRICE_MAX);
+    var highPrice = points.reduce(function (m, p) { return Math.max(m, p.y); }, PRICE_MIN);
+    ys.min = steps.filter(function (v) { return v <= lowPrice; }).pop() || PRICE_MIN;
+    ys.max = steps.filter(function (v) { return v >= highPrice; })[0] || PRICE_MAX;
     ys.afterBuildTicks = function (scale) {
-      scale.ticks = [10000, 20000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000]
+      scale.ticks = steps.filter(function (v) { return v >= ys.min && v <= ys.max; })
         .map(function (v) { return { value: v }; });
     };
     ys.ticks.callback = function (v) { return compactMoney.format(v); };
@@ -395,7 +435,7 @@
       options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: false, normalized: true,
         scales: { x: xs, y: ys },
         plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (item) {
-          return money(item.raw.y) + ", " + miles(item.raw.x) + " from campus";
+          return [money(item.raw.y), miles(item.raw.x) + " from campus"];
         } } } } }
     });
     $("subtitle-scatter").textContent = "Each dot is one filtered sale: " + count(points.length, "dot", "dots") + ".";
@@ -419,9 +459,9 @@
       return index === 0 || index === last || (index % step === 0 && last - index >= step / 2) ?
         (partial[index] ? [shortMonth(months[index]), "(partial)"] : shortMonth(months[index])) : null;
     };
-    var ym = axis("Sales per month (count)");
-    ym.beginAtZero = true;
-    ym.ticks.precision = 0;
+    var ym = SC.applyRange(axis("Sales per month (count)"),
+      SC.valueRange(months.map(function (mm) { return counts[mm]; }), { ticks: narrow ? 4 : 6, integer: true, pad: 0.04 }),
+      function (v) { return intFmt.format(v); });
     var surface = cssVar("--surface-card");
     if (charts.month) charts.month.destroy();
     charts.month = new Chart($("chart-month"), {
@@ -434,6 +474,7 @@
         segment: { borderDash: function (ctx) { return partial[ctx.p0DataIndex] || partial[ctx.p1DataIndex] ? [4, 4] : undefined; } }
       }] },
       options: { responsive: true, maintainAspectRatio: false, animation: false,
+        layout: { padding: { top: 6, right: 6 } },
         interaction: { mode: "index", intersect: false },
         scales: { x: xm, y: ym },
         plugins: { legend: { display: false }, tooltip: { callbacks: {

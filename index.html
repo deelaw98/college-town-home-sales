@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
   <link rel="stylesheet" href="assets/explore.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" defer></script>
+  <script src="assets/charts.js" defer></script>
   <script src="assets/report.js" defer></script>
   <script src="assets/explore.js" defer></script>
 </head>
@@ -78,6 +79,7 @@
       <h2 id="q1-title">Which city has the highest median sale price? Show the median sale price of every city.</h2>
       <p class="answer" id="q1-answer" aria-live="polite"></p>
       <p class="scope" id="q1-scope"></p>
+      <h3 class="chart-title" id="q1-chart-title">Median sale price by city, highest first</h3>
       <div class="chart-box" id="q1-box"><canvas id="q1-chart" role="img" aria-label="Horizontal bar chart of median sale price by city, highest first. The answer is highlighted. The numbers are in the table below."></canvas></div>
       <details class="table-view" open><summary>Median sale price of every city</summary><table id="q1-table"></table></details>
     </section>
@@ -87,6 +89,7 @@
       <h2 id="q2-title">Using all rows (no price rule), which city's mean sale price is furthest above its median, as a percent of the median? Show the mean and median of every city, and explain in one or two sentences what causes the largest gap. Compute the gap as (mean minus median) divided by the median.</h2>
       <p class="answer" id="q2-answer" aria-live="polite"></p>
       <p class="scope" id="q2-scope"></p>
+      <h3 class="chart-title" id="q2-chart-title">How far each city's mean sale price is above its median, all rows</h3>
       <div class="chart-box" id="q2-box"><canvas id="q2-chart" role="img" aria-label="Horizontal bar chart of how far each city's mean sale price is above its median, largest first. The numbers are in the table below."></canvas></div>
       <details class="table-view" open><summary>Mean and median of every city</summary><table id="q2-table"></table></details>
     </section>
@@ -96,6 +99,7 @@
       <h2 id="q3-title">Rank the cities by mean sale price twice: once using all rows, and once using only sales with a sale_price from $10,000 to $5,000,000, inclusive. Which cities change rank, and by how many positions? Rank 1 is the highest mean.</h2>
       <p class="answer" id="q3-answer" aria-live="polite"></p>
       <p class="scope" id="q3-scope"></p>
+      <h3 class="chart-title" id="q3-chart-title">Rank by mean sale price: all rows and the price scope</h3>
       <div class="chart-box" id="q3-box"><canvas id="q3-chart" role="img" aria-label="Slope chart: each city's rank by mean sale price with all rows on the left and with the price scope on the right. Cities that change rank are highlighted. The numbers are in the table below."></canvas></div>
       <details class="table-view"><summary>Show the numbers as a table</summary><table id="q3-table"></table></details>
     </section>
@@ -105,6 +109,7 @@
       <h2 id="q4-title">For each campus area, what was the percent change in median sale price from 2024 to 2025? Which campus area had the largest increase, and which campus areas had a decrease?</h2>
       <p class="answer" id="q4-answer" aria-live="polite"></p>
       <p class="scope" id="q4-scope"></p>
+      <h3 class="chart-title" id="q4-chart-title">Change in median sale price from 2024 to 2025, by campus area</h3>
       <div class="chart-box" id="q4-box"><canvas id="q4-chart" role="img" aria-label="Horizontal bar chart of the percent change in median sale price from 2024 to 2025 by campus area. The numbers are in the table below."></canvas></div>
       <details class="table-view"><summary>Show the numbers as a table</summary><table id="q4-table"></table></details>
     </section>
@@ -114,6 +119,7 @@
       <h2 id="q5-title">For each campus area, what is the median days on market? Which campus area is the slowest (highest median), and which is the fastest (lowest median)?</h2>
       <p class="answer" id="q5-answer" aria-live="polite"></p>
       <p class="scope" id="q5-scope"></p>
+      <h3 class="chart-title" id="q5-chart-title">Median days on market by campus area, slowest first</h3>
       <div class="chart-box" id="q5-box"><canvas id="q5-chart" role="img" aria-label="Horizontal bar chart of median days on market by campus area, slowest first. The numbers are in the table below."></canvas></div>
       <details class="table-view"><summary>Show the numbers as a table</summary><table id="q5-table"></table></details>
     </section>
@@ -123,6 +129,7 @@
       <h2 id="q6-title">For each campus area, what is the total annual property tax as a percent of the total sale price? Add up tax_annual_amount and add up sale_price for the campus area, then divide the first sum by the second. Use rows with a valid price and a tax_annual_amount greater than 0 and less than 10% of the sale price. Which campus area has the highest tax burden, and which has the lowest?</h2>
       <p class="answer" id="q6-answer" aria-live="polite"></p>
       <p class="scope" id="q6-scope"></p>
+      <h3 class="chart-title" id="q6-chart-title">Yearly property tax as a share of sale price, by campus area</h3>
       <div class="chart-box" id="q6-box"><canvas id="q6-chart" role="img" aria-label="Horizontal bar chart of total annual tax as a percent of total sale price by campus area. The numbers are in the table below."></canvas></div>
       <details class="table-view"><summary>Show the numbers as a table</summary><table id="q6-table"></table></details>
     </section>
@@ -138,6 +145,7 @@
       <p class="answer" id="q7-answer" aria-live="polite"></p>
       <p class="scope">Price scope: sales from $10,000 to $5,000,000 with exactly that number of bedrooms. Every city with such sales is shown.</p>
       <p class="empty" id="q7-empty" role="status" hidden></p>
+      <h3 class="chart-title" id="q7-chart-title">Median sale price by city for the chosen number of bedrooms</h3>
       <div class="chart-box" id="q7-box"><canvas id="q7-chart" role="img" aria-label="Horizontal bar chart of median sale price by city for the chosen number of bedrooms, lowest first. The numbers are in the table below."></canvas></div>
       <details class="table-view"><summary>Show the numbers as a table</summary><table id="q7-table"></table></details>
     </section>
@@ -152,6 +160,7 @@
       <p class="answer" id="q8-answer" aria-live="polite"></p>
       <p class="scope">Sales in the range, inside the price scope of $10,000 to $5,000,000, with both a list date and a contract date. Both ends of the range are included. Leave a box empty for no limit.</p>
       <p class="empty" id="q8-empty" role="status" hidden></p>
+      <h3 class="chart-title" id="q8-chart-title">Median days on market by city for the chosen price range</h3>
       <div class="chart-box" id="q8-box"><canvas id="q8-chart" role="img" aria-label="Horizontal bar chart of median days on market by city for the chosen price range, shortest first. The numbers are in the table below."></canvas></div>
       <details class="table-view"><summary>Show the numbers as a table</summary><table id="q8-table"></table></details>
     </section>
@@ -166,6 +175,7 @@
       <p class="answer" id="q9-answer" aria-live="polite"></p>
       <p class="scope">All sales with a sale date, at any price, by the month the sale closed.</p>
       <p class="empty" id="q9-empty" role="status" hidden></p>
+      <h3 class="chart-title" id="q9-chart-title">Sales per month for the chosen city and year</h3>
       <div class="chart-box" id="q9-box"><canvas id="q9-chart" role="img" aria-label="Column chart of sales per month, January to December, for the chosen city and year. The busiest month is highlighted. The numbers are in the table below."></canvas></div>
       <details class="table-view"><summary>Show the numbers as a table</summary><table id="q9-table"></table></details>
     </section>
@@ -181,6 +191,7 @@
       <p class="answer" id="q10-answer" aria-live="polite"></p>
       <p class="scope">Sales in the campus area at or under the budget, with at least that many bedrooms, inside the price scope of $10,000 to $5,000,000. Distance is straight-line miles to campus.</p>
       <p class="empty" id="q10-empty" role="status" hidden></p>
+      <h3 class="chart-title" id="q10-chart-title">Distance to campus of the matching sales</h3>
       <div class="chart-box" id="q10-box"><canvas id="q10-chart" role="img" aria-label="Histogram of miles to campus for the matching sales, in 1-mile bins. The bin that holds the median is highlighted. The numbers are in the table below."></canvas></div>
       <details class="table-view"><summary>Show the numbers as a table</summary><table id="q10-table"></table></details>
     </section>

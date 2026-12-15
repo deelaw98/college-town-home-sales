@@ -121,6 +121,7 @@ python3 scripts/check_dashboard.py
 
 - `assets/site.css` starts with the design tokens: a small named color palette with light and dark values, a type scale and a spacing scale. Every other style, chart color and map marker color comes from these tokens, so a color or size is changed in one place.
 - `assets/report.css` styles Q1 to Q10, Insights and Data and methods; `assets/explore.css` styles Explore the sales.
+- `assets/charts.js` holds what all 14 charts share: value axes that end just past the largest value, value labels on the answer bars, axis titles with units, and tooltips in the site's style.
 - `assets/nav.js` runs the sticky section navigation: on a phone the links open from the "Sections" button, and the section being read is marked.
 - `assets/theme.js` runs the light and dark mode button.
 

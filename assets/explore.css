@@ -83,9 +83,11 @@
   cursor: pointer;
 }
 
+.dual-range input[type="range"]::-webkit-slider-thumb:hover { background: var(--accent-soft); box-shadow: 0 0 0 4px var(--accent-soft); }
+.dual-range input[type="range"]::-moz-range-thumb:hover { background: var(--accent-soft); box-shadow: 0 0 0 4px var(--accent-soft); }
 .dual-range input[type="range"]:focus-visible { outline: none; }
-.dual-range input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--focus); }
-.dual-range input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--focus); }
+.dual-range input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--surface-card), 0 0 0 5px var(--focus); }
+.dual-range input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--surface-card), 0 0 0 5px var(--focus); }
 
 .range-inputs { display: flex; gap: var(--space-3); }
 .range-inputs label { flex: 1 1 0; max-width: none; }
@@ -125,11 +127,13 @@
 .explore .leaflet-tile-pane { filter: var(--tile-filter); }
 
 /* Map controls, attribution and tooltips follow the theme. */
-.explore .leaflet-bar a, .explore .leaflet-bar a:hover {
+.explore .leaflet-bar a {
   background: var(--surface-card);
   color: var(--text-primary);
   border-bottom-color: var(--border);
 }
+.explore .leaflet-bar a:hover { background: var(--surface-sunken); color: var(--text-primary); }
+.explore .leaflet-bar a:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; position: relative; z-index: 1; }
 .explore .leaflet-bar { border-color: var(--border); }
 .explore .leaflet-control-attribution {
   font-size: var(--fs-caption);
@@ -137,13 +141,22 @@
   color: var(--text-secondary);
 }
 .explore .leaflet-control-attribution a { color: var(--link); }
+/* Map tooltips: the same style as the chart tooltips (assets/charts.js). */
 .explore .leaflet-tooltip {
+  width: max-content;
+  max-width: 13.75rem;
+  padding: 8px 12px;
+  white-space: normal;
   background: var(--tooltip-bg);
   color: var(--tooltip-text);
-  border-color: var(--tooltip-bg);
+  border: 1px solid var(--tooltip-border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   font-family: var(--font-body);
-  font-size: var(--fs-small);
+  font-size: 0.8125rem;
+  line-height: 1.35;
 }
+.explore .leaflet-tooltip strong { font-weight: 600; }
 .explore .leaflet-tooltip-top::before { border-top-color: var(--tooltip-bg); }
 .explore .leaflet-tooltip-bottom::before { border-bottom-color: var(--tooltip-bg); }
 .explore .leaflet-tooltip-left::before { border-left-color: var(--tooltip-bg); }
@@ -218,6 +231,8 @@
 
 .sortable th.num .sort-button { justify-content: flex-end; text-align: right; }
 .sort-button.is-active { color: var(--text-primary); }
+.sort-button:hover { color: var(--text-primary); background: var(--surface-sunken); }
+.sort-button:focus-visible { outline-offset: -3px; }
 .sort-icon { flex: none; }
 .sort-button .label-short { display: none; }
 .sort-button.is-active .sort-icon { color: var(--accent); }
