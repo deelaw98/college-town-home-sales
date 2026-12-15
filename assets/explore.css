@@ -125,6 +125,21 @@
 
 /* Dark mode: darken the tiles only. The markers are in another pane. */
 .explore .leaflet-tile-pane { filter: var(--tile-filter); }
+/* Dark mode tile seam. Leaflet adds overlapping tile edges together
+   (plus-lighter), which makes a white hairline between two tile rows on
+   some phones; the dark filter turns it into a black line. In dark mode the
+   tiles blend normally, and any hairline gap shows this layer behind the
+   tiles: the land color through the same filter. Light mode is unchanged. */
+.explore .leaflet-container img.leaflet-tile { mix-blend-mode: var(--tile-blend); }
+.explore .leaflet-container::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--tile-gap);
+  filter: var(--tile-filter);
+  pointer-events: none;
+}
 
 /* Map controls, attribution and tooltips follow the theme. */
 .explore .leaflet-bar a {

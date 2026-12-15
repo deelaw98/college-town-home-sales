@@ -35,6 +35,8 @@
   --c-on-tooltip: #f2f1ee;
   --c-marker-ring: #121211;
   --tile-filter: none;
+  --tile-gap: transparent;
+  --tile-blend: plus-lighter;   /* Leaflet's own setting */
   --shadow-nav: 0 1px 0 var(--c-line), 0 6px 16px rgba(18, 18, 17, 0.06);
 }
 
@@ -64,6 +66,8 @@
     /* Dark map: invert the light OpenStreetMap tiles, then turn the hues
        back so water stays blue and parks green. Only the tile pane. */
     --tile-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.6);
+    --tile-gap: #f2efe9;   /* OpenStreetMap land color, darkened by the same filter */
+    --tile-blend: normal;
     --shadow-nav: 0 1px 0 var(--c-line), 0 6px 16px rgba(0, 0, 0, 0.35);
   }
 }
@@ -90,6 +94,8 @@
   --c-on-tooltip: #111110;
   --c-marker-ring: #ffffff;
   --tile-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.6);
+  --tile-gap: #f2efe9;
+  --tile-blend: normal;
   --shadow-nav: 0 1px 0 var(--c-line), 0 6px 16px rgba(0, 0, 0, 0.35);
 }
 
