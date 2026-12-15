@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- A house on a rounded square, in the site's accent blue. -->
+  <rect width="32" height="32" rx="7" fill="#1f63b8"/>
+  <path d="M16 6 L27 15 H24 V26 H18.5 V19.5 H13.5 V26 H8 V15 H5 Z" fill="#ffffff"/>
+</svg>

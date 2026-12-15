@@ -89,7 +89,7 @@
   function pct2(x) { return x.toFixed(2) + "%"; }                   // 1.93%
   function signedPct1(x) { return (x > 0 ? "+" : x < 0 ? "−" : "") + oneDecFixed.format(Math.abs(x)) + "%"; }
   function days(x) { return oneDec.format(x) + (x === 1 ? " day" : " days"); }
-  function miles(x) { return oneDecFixed.format(x) + " miles"; }
+  function miles(x) { return oneDecFixed.format(x) + " mi"; }
   function ordinal(n) {
     var s = ["th", "st", "nd", "rd"], v = n % 100;
     return n + (s[(v - 20) % 10] || s[v] || s[0]);
@@ -517,7 +517,7 @@
     drawBars("q5", {
       horizontal: true, labels: order.map(shortName), values: order.map(function (u) { return q.median_dom[u]; }),
       highlight: order.map(isIn(q5ans)), format: days, tick: tickDays,
-      valueTitle: "Median days on market (days)", categoryTitle: "Campus area",
+      valueTitle: "Median days on market", categoryTitle: "Campus area",
       title: "Median days on market by campus area, slowest first",
       tooltipTitle: function (i) { return order[i]; },
       tooltip: function (i) { var u = order[i]; return days(q.median_dom[u]) + " (" + count(q.count[u], "sale", "sales") + ")"; }
@@ -730,9 +730,9 @@
     drawBars("q8", {
       horizontal: true, labels: order, values: order.map(function (k) { return r.median_dom[k]; }),
       highlight: order.map(isIn(sh)), format: days, tick: tickDays,
-      valueTitle: "Median days on market (days)", categoryTitle: "City",
+      valueTitle: "Median days on market", categoryTitle: "City",
       title: "Median days on market by city for sales from " + money(r.range[0]) + " to " + money(r.range[1]) + ", shortest first",
-      tooltip: function (i) { return days(r.median_dom[order[i]]) + " (" + count(r.count[order[i]], "sale", "sales") + ")"; }
+      tooltip: function (i) { return "Median " + days(r.median_dom[order[i]]) + " (" + count(r.count[order[i]], "sale", "sales") + " used)"; }
     });
     fillTable("q8-table", headers, order.map(function (k) { return [k, days(r.median_dom[k]), intFmt.format(r.count[k])]; }), order.map(isIn(sh)));
   }
@@ -758,7 +758,7 @@
         labels: keys.map(function (k) { return MONTHS[Number(k) - 1].slice(0, 3); }),
         values: keys.map(function (k) { return r.sales_per_month[k]; }),
         highlight: keys.map(isIn(r.busiest_month)), format: function (v) { return intFmt.format(v); },
-        integer: true, tick: tickCount, valueTitle: "Sales (count)", categoryTitle: "Month the sale closed",
+        integer: true, tick: tickCount, valueTitle: "Sales per month (count)", categoryTitle: "Month the sale closed",
         title: "Sales per month in " + city + ", " + year,
         tooltipTitle: function (i) { return MONTHS[i] + " " + year; },
         tooltip: function (i) { return count(r.sales_per_month[keys[i]], "sale", "sales"); }
@@ -809,10 +809,10 @@
       format: function () { return "median " + oneDecFixed.format(r.median_miles) + " mi"; },
       integer: true, tick: tickCount, valueTitle: "Sales (count)", categoryTitle: "Miles to campus (1-mile bins)",
       title: "Distance to campus of the " + count(r.count, "matching sale", "matching sales") + " near " + uni,
-      tooltipTitle: function (k) { return labels[k] + " miles"; },
+      tooltipTitle: function (k) { return labels[k] + " mi"; },
       tooltip: function (k) { return count(bins[k], "sale", "sales") + (k === medBin ? " (holds the median)" : ""); }
     });
-    fillTable("q10-table", bandHeaders, bins.map(function (n, k) { return [labels[k] + " miles", intFmt.format(n)]; }),
+    fillTable("q10-table", bandHeaders, bins.map(function (n, k) { return [labels[k] + " mi", intFmt.format(n)]; }),
       bins.map(function (_, k) { return k === medBin; }));
   }
 
@@ -883,7 +883,7 @@
       (next.length ? ", and " + listJoin(next.map(esc)) + " (" + pct1(q.gap[next[0]] * 100) + ") would have the largest gap." : ".");
   }
 
-  // ---------- Insights, part 1: all rows versus the price rule ----------
+  // ---------- Insights, part 1: all rows versus the price scope ----------
   // The same numbers as insights() in scripts/answer_key.py.
   function computeInsights(a) {
     var prices = rows.map(function (r) { return r.price; });
@@ -963,8 +963,8 @@
       var r = n.rank_changes[k];
       return k + (r[1] > r[0] ? " drops" : " rises") + " from " + ordinal(r[0]) + " to " + ordinal(r[1]);
     };
-    set("rank_text", moves.length ? "Q3 shows the same effect on rankings by mean sale price. With the price rule, " +
-      listJoin(moves.map(phrase)) + "." : "In Q3, no city changes rank by mean sale price when the price rule is applied.");
+    set("rank_text", moves.length ? "Q3 shows the same effect on rankings by mean sale price. With the price scope, " +
+      listJoin(moves.map(phrase)) + "." : "In Q3, no city changes rank by mean sale price when the price scope is applied.");
 
     // Before-and-after table
     var body = $("p1-table").tBodies[0];
@@ -996,12 +996,12 @@
     // A word joiner (U+2060) keeps "−$36,106" on one line.
     var signedMoney = function (v) { return (v > 0 ? "+\u2060" : v < 0 ? "−\u2060" : "") + money(Math.abs(v)); };
     var biggest = order[0];
-    $("p1-chart-title").textContent = "The price rule lowers the mean most in " + biggest + " (" + signedMoney(change[biggest]) +
+    $("p1-chart-title").textContent = "The price scope lowers the mean most in " + biggest + " (" + signedMoney(change[biggest]) +
       ") and " + order[1] + " (" + signedMoney(change[order[1]]) + ")";
     // The chart shows only the cities whose mean changes; the table lists all.
     var moved = order.filter(function (k) { return change[k] !== 0; });
     $("p1-chart-note").textContent = intFmt.format(order.length - moved.length) + " of " + intFmt.format(order.length) +
-      " cities have the same mean with and without the price rule. They are left out of the chart and listed in the table.";
+      " cities have the same mean with and without the price scope. They are left out of the chart and listed in the table.";
     drawBars("p1", {
       horizontal: true, labels: moved, values: moved.map(function (k) { return change[k]; }),
       highlight: moved.map(function (k, i) { return i < 2; }), format: signedMoney,
@@ -1013,7 +1013,7 @@
       }
     });
     fillTable("p1-city-table", [{ text: "City" }, { text: "Mean, all rows", short: "All rows", num: true },
-      { text: "Mean, price rule", short: "Price rule", num: true }, { text: "Change", num: true }],
+      { text: "Mean, price scope", short: "Price scope", num: true }, { text: "Change", num: true }],
       order.map(function (k) { return [k, money(n.mean_by_city[k][0]), money(n.mean_by_city[k][1]), signedMoney(change[k])]; }),
       order.map(function (k, i) { return i < 2; }));
   }
@@ -1075,11 +1075,24 @@
       renderQ10();
       document.documentElement.dataset.reportTheme = window.siteTheme();
     });
+    document.documentElement.classList.remove("is-loading");
     document.documentElement.dataset.ready = "true";
   }).catch(function (err) {
+    // A friendly message and a reload button; the details go to the console.
     if (window.console) console.error(err);
+    var root = document.documentElement;
+    root.classList.remove("is-loading");
+    root.classList.add("load-failed");
     var s = $("report-status");
-    s.textContent = "Could not load the data (" + err.message + "). Try reloading the page.";
+    s.textContent = "Sorry, the sales data could not be loaded, so the answers, charts and map can't be shown. " +
+      "Check your internet connection and reload the page.";
     s.classList.add("error");
+    s.setAttribute("role", "alert");
+    var again = document.createElement("button");
+    again.type = "button";
+    again.className = "button";
+    again.textContent = "Reload the page";
+    again.addEventListener("click", function () { window.location.reload(); });
+    s.appendChild(again);
   });
 })();

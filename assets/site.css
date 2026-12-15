@@ -342,8 +342,9 @@ main.wrap { padding-top: var(--space-6); padding-bottom: var(--space-7); }
 .theme-toggle:hover { background: var(--surface-sunken); border-color: var(--control-hover); }
 .theme-icon { flex: none; }
 
-/* Narrow screens: a "Sections" button opens the links as a panel. */
-@media (max-width: 760px) {
+/* Narrow screens and tablets: a "Sections" button opens the links as a panel
+   (below 960px the links and the mode button do not fit on one line). */
+@media (max-width: 959px) {
   .js-nav .nav-toggle {
     display: inline-flex;
     align-items: center;
@@ -413,6 +414,51 @@ main.wrap { padding-top: var(--space-6); padding-bottom: var(--space-7); }
 }
 .status:empty { display: none; }
 .status.error { color: var(--error); font-weight: 600; }
+
+/* The page-wide message: loading, or the data failed to load. */
+.notice:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-body);
+  color: var(--text-primary);
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+}
+.notice.error { border-left-color: var(--error); font-weight: 400; color: var(--text-primary); }
+.notice .button { margin-left: auto; }
+.is-loading .notice::before, .is-loading #explore-status::before {
+  content: "";
+  flex: none;
+  display: inline-block;
+  width: 1em; height: 1em;
+  margin-right: var(--space-2);
+  vertical-align: -0.15em;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+.is-loading .notice::before { margin-right: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .is-loading .notice::before, .is-loading #explore-status::before { animation-duration: 3s; } }
+
+/* While loading: each answer says so, and chart boxes are soft placeholders. */
+.is-loading .answer:empty::before { content: "Loading…"; color: var(--text-secondary); }
+.is-loading .chart-box { background: var(--surface-sunken); border-radius: var(--radius); }
+
+/* If the data did not load: friendly notes instead of empty charts and tables. */
+.failed-note { display: none; }
+.load-failed .failed-note { display: block; color: var(--text-secondary); }
+.load-failed .answer:empty::before { content: "Not available: the sales data did not load."; color: var(--text-secondary); }
+.load-failed .chart-box, .load-failed .chart-title, .load-failed .table-view, .load-failed .settings,
+.load-failed .scope:empty, .load-failed .insight, .load-failed .explore > :not(h2):not(.scope):not(.failed-note),
+.load-failed #explore-status { display: none; }
 
 /* ---------- 10. Key-number cards ---------- */
 .cards {
@@ -605,3 +651,4 @@ select:disabled, input:disabled { opacity: 0.6; }
 }
 .site-footer .wrap { padding-top: var(--space-5); padding-bottom: var(--space-6); }
 .site-footer p { max-width: var(--measure); margin: 0; }
+.site-footer p + p { margin-top: var(--space-2); }

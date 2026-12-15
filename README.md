@@ -8,7 +8,7 @@ The page has three parts, plus a **light and dark mode button** in the header. T
 
 **Q1 to Q10** answer ten fixed questions about price, speed of sale, taxes and distance. Q1 to Q6 never change. Q7 to Q10 each have their own settings.
 
-**Insights** explains how the price rule changes the results, with before-and-after numbers, a table and a chart, and describes what it was like to build the site with a coding agent.
+**Insights** explains how the price scope changes the results, with before-and-after numbers, a table and a chart, and describes what it was like to build the site with a coding agent.
 
 **Explore the sales** lets you filter the sales yourself. It never changes Q1 to Q10.
 
@@ -20,7 +20,7 @@ The page has three parts, plus a **light and dark mode button** in the header. T
   - miles to campus, with a two-handle slider and two number boxes that stay in sync;
   - garage, basement and fireplace, each Any, Yes, No or Unknown.
   
-  For garage, Yes means 1 or more spaces, No means 0 spaces and Unknown means blank. A blank is always Unknown, never No. The price rule always applies, even if a wider price range is typed.
+  For garage, Yes means 1 or more spaces, No means 0 spaces and Unknown means blank. A blank is always Unknown, never No. The price scope always applies, even if a wider price range is typed.
 - **Map:** one marker per city, placed at the median latitude and longitude of that city's sales. Clicking a marker filters everything below to that city. "Show all cities" (or clicking the marker again) clears it.
 - **Four key numbers:** sales, median sale price, median days on market and median miles to campus. The days-on-market card says how many sales it skipped because a date is blank.
 - **Three charts:** median sale price by city, sale price against miles to campus (one dot per sale), and sales per month.
@@ -40,7 +40,7 @@ The site reads `data/dashboard_data.json`. It is made from `data/college_town_ho
 
 ### How each figure is defined
 
-Every figure in "Explore the sales" uses only sales from $10,000 to $5,000,000 (the price rule).
+Every figure in "Explore the sales" uses only sales from $10,000 to $5,000,000 (the price scope).
 
 | Figure | Definition | Rows used with no filters |
 |---|---|---:|
@@ -60,7 +60,7 @@ With no filters, the key numbers are 35,371 sales, a median price of $410,000, a
 
 **1. Days on market and blank dates.**
 - **Definition:** Days on market is the contract date minus the list date: the time from listing to an accepted offer. It does not use `sale_date - list_date`, which would add the time it takes to close.
-- **Skipped rows:** **7,400** sales are skipped because they are missing a list date, a contract date or both. 6,180 have no list date, 6,528 have no contract date and 5,308 have neither, and 6,180 + 6,528 − 5,308 = 7,400. That leaves **28,042** sales for days on market, or **28,028** inside the price rule (what "Explore the sales" uses with no filters).
+- **Skipped rows:** **7,400** sales are skipped because they are missing a list date, a contract date or both. 6,180 have no list date, 6,528 have no contract date and 5,308 have neither, and 6,180 + 6,528 − 5,308 = 7,400. That leaves **28,042** sales for days on market, or **28,028** inside the price scope (what "Explore the sales" uses with no filters).
 - **Blanks are not zero:** A blank date is never counted as 0 days, because that would make thousands of homes look as if they sold instantly.
 - **Real zeros are kept:** The 384 sales that went under contract on the day they were listed really are 0 days, so they are kept.
 - **Long waits are kept:** 67 sales took more than 365 days to go under contract. They are also kept, and they are one reason the site uses the median.
@@ -72,7 +72,7 @@ With no filters, the key numbers are 35,371 sales, a median price of $410,000, a
 
 **3. Impossible prices.**
 - **The problem:** The lowest sale price in the data is $0 and the highest is $81,510,000.
-- **The price rule:** Price figures use only sales from **$10,000 to $5,000,000**. That leaves out **71** sales: 40 under $10,000 (4 of them under $1,000, including 1 at $0) and 31 over $5,000,000.
+- **The price scope:** Price figures use only sales from **$10,000 to $5,000,000**. That leaves out **71** sales: 40 under $10,000 (4 of them under $1,000, including 1 at $0) and 31 over $5,000,000.
 - **Where the rule applies:** Every figure in "Explore the sales" uses it, so with no filters they keep **35,371** sales. A typed price outside the rule is pulled back inside it, and the page says so. Q2, Q3 and Q9 use all rows instead, as the page explains.
 
 **4. The unreliable `home_type` column.**
@@ -85,11 +85,11 @@ With no filters, the key numbers are 35,371 sales, a median price of $410,000, a
 
 ### Sales with no sale date, and the line chart
 
-6 sales have no `sale_date`. They are counted in the Sales card, but they cannot be placed in a month, so the line chart leaves them out. All 6 are inside the price rule, so with no filters the line chart counts **35,365** sales (35,371 − 6). Choosing a year also leaves them out, because their year is unknown.
+6 sales have no `sale_date`. They are counted in the Sales card, but they cannot be placed in a month, so the line chart leaves them out. All 6 are inside the price scope, so with no filters the line chart counts **35,365** sales (35,371 − 6). Choosing a year also leaves them out, because their year is unknown.
 
 The first sale in the data closed on 27 March 2023 and the last on 25 March 2026. The line chart covers those **37 months**, and labels the first and last as **partial months**, because the data covers only part of each.
 
-**Why the line chart uses the price rule:** Every figure in "Explore the sales" uses the same filtered sales, so the line chart's total matches the Sales card (apart from the 6 sales with no date). Q9, which counts sales per month for one city, uses all rows instead.
+**Why the line chart uses the price scope:** Every figure in "Explore the sales" uses the same filtered sales, so the line chart's total matches the Sales card (apart from the 6 sales with no date). Q9, which counts sales per month for one city, uses all rows instead.
 
 ### Where the data comes from
 
@@ -97,7 +97,7 @@ The values are as reported by the collection source in March 2026, and they have
 
 ## Rebuilding the data file and the answer key
 
-The site reads `data/dashboard_data.json`, made from `data/college_town_home_sales.csv` by `scripts/build_dashboard_data.py`. It keeps all 35,442 rows, one per `listing_id`, and no rows are removed. It holds only the fields the site uses: city and state, campus area, sale price, sale date and month, days on market, bedrooms, year built, miles to campus, latitude and longitude, annual tax, and the garage, basement and fireplace columns. Blanks stay blank (`null`), never 0 or "no". The page applies the price rule and the days-on-market rule itself. The five dataset files are never changed.
+The site reads `data/dashboard_data.json`, made from `data/college_town_home_sales.csv` by `scripts/build_dashboard_data.py`. It keeps all 35,442 rows, one per `listing_id`, and no rows are removed. It holds only the fields the site uses: city and state, campus area, sale price, sale date and month, days on market, bedrooms, year built, miles to campus, latitude and longitude, annual tax, and the garage, basement and fireplace columns. Blanks stay blank (`null`), never 0 or "no". The page applies the price scope and the days-on-market rule itself. The five dataset files are never changed.
 
 Run these from the repository root. They need Python 3 and no extra packages:
 
@@ -124,11 +124,13 @@ python3 scripts/check_dashboard.py
 - `assets/charts.js` holds what all 14 charts share: value axes that end just past the largest value, value labels on the answer bars, axis titles with units, and tooltips in the site's style.
 - `assets/nav.js` runs the sticky section navigation: on a phone the links open from the "Sections" button, and the section being read is marked.
 - `assets/theme.js` runs the light and dark mode button.
+- `assets/favicon.svg` is the small house icon in the browser tab.
+- While the data loads, the page shows a loading message; if it cannot load, it says so and offers a button to reload. Wherever filters or settings match no sales, a short message says so in place of the chart or table.
+- The footer gives the data citation and links to this repository.
 
 ## Tools we used
 
 - **[Source Sans 3](https://fonts.google.com/specimen/Source+Sans+3)** (SIL Open Font License), loaded from Google Fonts: the font for all text.
-
 - **Claude Code on the web:** the AI coding agent that wrote the code, the scripts and the data file.
 - **The Claude chat assistant:** used to plan the work and to check the agent's numbers.
 - **[Chart.js](https://www.chartjs.org/) 4.4.1** (MIT License), loaded from cdnjs: draws the charts.
