@@ -1,105 +1,93 @@
 # Which college town is the best deal?
 
-## What this site is for
+**Live site:** https://deelaw98.github.io/college-town-home-sales/
 
-The dashboard answers one question: **around which university campus do homes cost the least, sell the fastest and sit closest to campus?** It is for anyone comparing college towns as a place to buy, such as a student, a family with a student, or a faculty or staff member about to move. It covers 35,442 completed home sales around 11 university campuses in 18 cities, which closed between March 2023 and March 2026.
+This site compares home prices, how fast homes sell, property taxes and distance to campus around 11 university campuses. It is for anyone comparing college towns as a place to buy, such as a student, a family with a student, or a faculty or staff member about to move. It uses 35,442 completed home sales in 18 cities, closed between March 2023 and March 2026. Every number on the page is computed in the visitor's browser from the dataset.
 
-The page has three parts, plus a **light and dark mode button** in the header. The page starts in the visitor's system setting, and the button's choice is remembered in that browser.
+## What the site answers
 
-**Q1 to Q10** answer ten fixed questions about price, speed of sale, taxes and distance. Q1 to Q6 never change. Q7 to Q10 each have their own settings.
+The page is one long report with ten questions. Q1 to Q6 use the whole dataset and never change. Their answers, as shown on the live site:
 
-**Insights** explains how the price scope changes the results, with before-and-after numbers, a table and a chart, and describes what it was like to build the site with a coding agent.
+- **Q1. Which city has the highest median sale price?** Davis, CA: $889,000, from 941 sales. The lowest is Urbana, IL at $229,900.
+- **Q2. Using all rows, which city's mean sale price is furthest above its median?** Athens, GA. Its mean, $491,377, is 32.8% above its median, $370,000, across 2,814 sales. The cause is one sale at $81,510,000, the highest in the dataset. On its own it raises the mean by $28,802. Without it the gap would be 25.0%, and Charlottesville, VA (29.3%) would have the largest gap.
+- **Q3. Which cities change rank by mean sale price, all rows against $10,000 to $5,000,000 only?** 3 cities. Athens, GA moves down 2 places (9th to 11th). Madison, WI moves up 1 (10th to 9th), and so does State College, PA (11th to 10th). The other 15 cities keep their rank.
+- **Q4. Percent change in median sale price, 2024 to 2025, per campus area:** University of Illinois Urbana-Champaign had the largest increase, 7.6% ($245,000 to $263,500). Two areas fell: The University of North Carolina at Chapel Hill (−4.6%) and University of California, Davis (−1.7%).
+- **Q5. Median days on market per campus area:** the slowest is University of Georgia, at 27 days (2,278 sales). The fastest is a 4-way tie at 7 days: University of Illinois Urbana-Champaign, University of Michigan, University of Virginia and University of Wisconsin-Madison.
+- **Q6. Total property tax as a percent of total sale price per campus area:** the highest is University of Illinois Urbana-Champaign at 1.93%, and the lowest is Purdue University at 0.63%.
 
-**Explore the sales** lets you filter the sales yourself. It never changes Q1 to Q10.
+Q7 to Q10 have settings. Their answers and charts are computed in the browser from the visitor's settings, so they change as the visitor changes them:
 
-- **Filters:**
-  - campus area or city;
-  - year sold;
-  - bedrooms (1 to 5, or 6 or more);
-  - a minimum and maximum price;
-  - miles to campus, with a two-handle slider and two number boxes that stay in sync;
-  - garage, basement and fireplace, each Any, Yes, No or Unknown.
-  
-  For garage, Yes means 1 or more spaces, No means 0 spaces and Unknown means blank. A blank is always Unknown, never No. The price scope always applies, even if a wider price range is typed.
-- **Map:** one marker per city, placed at the median latitude and longitude of that city's sales. Clicking a marker filters everything below to that city. "Show all cities" (or clicking the marker again) clears it.
-- **Four key numbers:** sales, median sale price, median days on market and median miles to campus. The days-on-market card says how many sales it skipped because a date is blank.
-- **Three charts:** median sale price by city, sale price against miles to campus (one dot per sale), and sales per month.
-- **Side-by-side comparison:** compares two campus areas or cities with the current filters.
-- **Sortable table:** one row per city. Click a column heading to sort by it.
-- **Shareable link:** every setting, including the map choice and the Q7 to Q10 settings, is kept in the page address. "Copy link to this view" copies it.
+- **Q7.** For a chosen number of bedrooms, which city has the lowest median sale price? The page shows every city's median and number of sales.
+- **Q8.** For a chosen price range, which city has the shortest median days on market? The page shows every city's median and the number of sales used.
+- **Q9.** For a chosen city and year, how many sales were there in each month, and which month had the most?
+- **Q10.** For a chosen campus area, maximum budget and minimum number of bedrooms, how many sales match, and what is their median distance to campus?
 
-If nothing matches the filters, the page says so instead of showing empty charts. Every count, median and date range on the page is computed in the browser from the data when the page loads.
+Each question has a written answer with exact numbers, a chart with the answer highlighted, and a "Show the numbers as a table" view. Ranges include their end values. If nothing matches, the page says so.
 
-## Live site
+## Insights
 
-https://deelaw98.github.io/college-town-home-sales/
+- **P1, data quality:** explains why the site limits prices to $10,000 to $5,000,000 and shows how that changes the results, with before-and-after numbers, a table and a chart.
+- **P2, working with a coding agent:** compares building this site with a coding agent against doing the analysis by hand in a Jupyter notebook.
 
-## Data notes
+## Features
 
-The site reads `data/dashboard_data.json`. It is made from `data/college_town_home_sales.csv` by `scripts/build_dashboard_data.py`, and it keeps all **35,442** rows, one per `listing_id`. No row is deleted from the file. Instead, each figure on the page leaves out the rows that cannot be used for it, and the page says how many it left out. Every figure is a **median** unless a question asks for the mean (Q2 and Q3). For an even number of sales, the median is the halfway point between the two middle values.
+- **Explore the sales:**
+  - filters for campus area or city, year sold, bedrooms and price range;
+  - four key numbers that update right away: sales, median sale price, median days on market and median miles to campus;
+  - three charts.
+- **Map:** one marker per city, at the median location of its sales. Clicking a marker filters Explore to that city, and "Show all cities" clears it. It uses OpenStreetMap tiles, with no API key.
+- **Miles to campus:** a two-handle slider plus From and To boxes that stay in sync.
+- **Garage, basement and fireplace:** each filter can be Any, Yes, No or Unknown. A blank is Unknown, never No.
+- **Shareable link:** every setting, including the map choice and the Q7 to Q10 settings, is saved in the page address. "Copy link to this view" copies it.
+- **Side-by-side comparison:** two campus areas or cities, with the current filters.
+- **Sortable table:** one row per city. Click a column heading to sort.
+- **Light and dark mode:** starts from the visitor's system setting and remembers the visitor's choice.
+- **Data and methods:** a section at the bottom of the page with every rule and the data citation.
 
-### How each figure is defined
+The page works on phones with no sideways scrolling. It shows a loading message while the data loads, and a friendly message if the data cannot load.
 
-Every figure in "Explore the sales" uses only sales from $10,000 to $5,000,000 (the price scope).
+## How it was built
 
-| Figure | Definition | Rows used with no filters |
-|---|---|---:|
-| Sales | Count of completed sales | 35,371 |
-| Median sale price | Median `sale_price` | 35,371 |
-| Median days on market | Median of `contract_date` minus `list_date`, in days | 28,028 |
-| Median miles to campus | Median `miles_to_campus`, the straight-line distance to the nearest campus's landmark (not driving distance) | 35,371 |
-| Bar chart | Median sale price per city | 35,371 |
-| Scatter chart | One dot per sale | 35,371 dots |
-| Line chart | Count of sales by the month of `sale_date` | 35,365 |
+The site was built with **Claude Code on the web**, an AI coding agent, using the model **Opus 5.5**. I planned each step, the agent opened **one pull request per step**, and I reviewed each pull request before merging it.
 
-With no filters, the key numbers are 35,371 sales, a median price of $410,000, a median of 11 days on market and a median of 3.4 miles to campus.
+- **Part 1:** PRs #1 to #4 built the first dashboard.
+- **Part 2:**
+  - PR #5: data file and answer key;
+  - PR #6: Q1 to Q10;
+  - PR #7: Explore the sales;
+  - PR #8: dark mode, map tiles and Insights;
+  - three design rounds: **PR #9** (typography, color palette, layout and spacing), **PR #10** (chart finish, tooltips and controls) and **PR #11** (finishing touches and final review).
 
-### What the site does about the five problems in the data
+[AGENT_LOG.md](AGENT_LOG.md) records each prompt, what the agent produced, and what I checked or changed.
 
-`docs/data_description_sheet.md` lists five problems with this dataset. This is what the site does about each one.
+**Tools:**
+- [Chart.js](https://www.chartjs.org/) 4.4.1 and [Leaflet](https://leafletjs.com/) 1.9.4, both from cdnjs;
+- [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles (© OpenStreetMap contributors);
+- the [Source Sans 3](https://fonts.google.com/specimen/Source+Sans+3) font from Google Fonts;
+- Python 3 and SQLite for the scripts;
+- GitHub Pages with GitHub Actions for publishing.
 
-**1. Days on market and blank dates.**
-- **Definition:** Days on market is the contract date minus the list date: the time from listing to an accepted offer. It does not use `sale_date - list_date`, which would add the time it takes to close.
-- **Skipped rows:** **7,400** sales are skipped because they are missing a list date, a contract date or both. 6,180 have no list date, 6,528 have no contract date and 5,308 have neither, and 6,180 + 6,528 − 5,308 = 7,400. That leaves **28,042** sales for days on market, or **28,028** inside the price scope (what "Explore the sales" uses with no filters).
-- **Blanks are not zero:** A blank date is never counted as 0 days, because that would make thousands of homes look as if they sold instantly.
-- **Real zeros are kept:** The 384 sales that went under contract on the day they were listed really are 0 days, so they are kept.
-- **Long waits are kept:** 67 sales took more than 365 days to go under contract. They are also kept, and they are one reason the site uses the median.
-- **The blanks are not random.** The share of sales with no list date ranges from 38.0% in Pittsboro, NC (35 of 92) to 5.0% in Lafayette, IN (153 of 3,057). According to the description sheet, most sales with no list date had no listing on record, such as off-market sales and new homes sold by the builder. So a campus's days-on-market figure describes the homes that were listed, and the page says how many sales it skipped for each campus.
+The site is plain HTML, CSS and JavaScript with no build step.
 
-**2. Duplicate street addresses.**
-- **The problem:** 66 rows share a street address with another row, at 16 addresses. For example, there are 10 rows at 456 E Beaver Ave in State College. 60 of those rows are at 13 State College addresses, which the description sheet explains are different condo units in the same buildings. The other 6 rows are three pairs, in Chapel Hill, Charlottesville and Gainesville, each with two sales about a year or more apart. Each row is a separate sale.
-- **What the site does:** It never removes rows by address. It uses `listing_id` as the key. `listing_id` is unique: there are 35,442 rows and 35,442 distinct IDs, in both the JSON file and the SQLite file.
+## Data rules
 
-**3. Impossible prices.**
-- **The problem:** The lowest sale price in the data is $0 and the highest is $81,510,000.
-- **The price scope:** Price figures use only sales from **$10,000 to $5,000,000**. That leaves out **71** sales: 40 under $10,000 (4 of them under $1,000, including 1 at $0) and 31 over $5,000,000.
-- **Where the rule applies:** Every figure in "Explore the sales" uses it, so with no filters they keep **35,371** sales. A typed price outside the rule is pulled back inside it, and the page says so. Q2, Q3 and Q9 use all rows instead, as the page explains.
+The site reads `data/dashboard_data.json`, which keeps all 35,442 rows of `data/college_town_home_sales.csv`. The five dataset files are never edited. `docs/data_description_sheet.md` describes the data and its problems.
 
-**4. The unreliable `home_type` column.**
-- **The problem:** 35,263 rows say `SINGLE_FAMILY`, including the State College condo units. 177 say `HOME_TYPE_UNKNOWN` and 2 say `CONDO`.
-- **What the site does:** It does not use `home_type` at all. The column is not in `data/dashboard_data.json`, and no figure depends on it.
+- **Price scope:** price figures use only sales from **$10,000 to $5,000,000**, both ends included. This leaves out **71** sales: 40 under $10,000 (one at $0) and 31 over $5,000,000 (up to $81,510,000). Q2, Q3 and Q9 use all rows, as the questions ask. The price scope always applies in Explore and in Q7, Q8 and Q10, even if a visitor types a wider range.
+- **Days on market:** `contract_date` minus `list_date`. **7,400** sales are missing one or both dates, so they are skipped, leaving 28,042. A blank date is never counted as 0 days.
+- **Medians:** every figure is a median unless the question asks for a mean.
+- **Blanks:**
+  - blanks stay blank, never 0 or "no";
+  - 6 sales have no sale date, so they can't be placed in a month or year;
+  - for the garage filter, Yes means `garage_spaces` of 1 or more, No means 0, and Unknown means blank (12,225 rows);
+  - `has_garage` is never blank and often disagrees with `garage_spaces`, so it is not used.
+- **Ties:** when cities or areas share the top or bottom value, all of them are named and highlighted.
+- **listing_id:** each sale is identified by its `listing_id` (35,442 rows, 35,442 distinct IDs). Rows that share a street address, such as condo units in one building, are separate sales and are never removed.
+- **Not used:** `home_type` is unreliable, and living area and lot size are not needed for any figure. None of the three is used.
 
-**5. Impossible square feet and lot sizes.**
-- **The problem:** `living_area_sqft` is 0 on 127 rows. 274 lots are over 10 acres and 20 are over 100 acres, against a median lot of 10,018 sq ft. The largest lot is 1,435,737,600 sq ft.
-- **What the site does:** No figure on the site uses living area or lot size. Neither column is in `data/dashboard_data.json`, and the page says they are not used. Because they are not used, they need no filter.
+## Rerunning the scripts and checks
 
-### Sales with no sale date, and the line chart
-
-6 sales have no `sale_date`. They are counted in the Sales card, but they cannot be placed in a month, so the line chart leaves them out. All 6 are inside the price scope, so with no filters the line chart counts **35,365** sales (35,371 − 6). Choosing a year also leaves them out, because their year is unknown.
-
-The first sale in the data closed on 27 March 2023 and the last on 25 March 2026. The line chart covers those **37 months**, and labels the first and last as **partial months**, because the data covers only part of each.
-
-**Why the line chart uses the price scope:** Every figure in "Explore the sales" uses the same filtered sales, so the line chart's total matches the Sales card (apart from the 6 sales with no date). Q9, which counts sales per month for one city, uses all rows instead.
-
-### Where the data comes from
-
-The values are as reported by the collection source in March 2026, and they have not been checked against county records.
-
-## Rebuilding the data file and the answer key
-
-The site reads `data/dashboard_data.json`, made from `data/college_town_home_sales.csv` by `scripts/build_dashboard_data.py`. It keeps all 35,442 rows, one per `listing_id`, and no rows are removed. It holds only the fields the site uses: city and state, campus area, sale price, sale date and month, days on market, bedrooms, year built, miles to campus, latitude and longitude, annual tax, and the garage, basement and fireplace columns. Blanks stay blank (`null`), never 0 or "no". The page applies the price scope and the days-on-market rule itself. The five dataset files are never changed.
-
-Run these from the repository root. They need Python 3 and no extra packages:
+Run these from the repository root. They need only Python 3, with no extra packages.
 
 ```bash
 python3 scripts/build_dashboard_data.py
@@ -113,32 +101,13 @@ python3 scripts/answer_key.py
 python3 scripts/check_dashboard.py
 ```
 
-- `build_dashboard_data.py` rewrites `data/dashboard_data.json` from the CSV.
-- `answer_key.py` prints the answers to Q1 to Q6, and to Q7 to Q10 for a few example settings, then the before-and-after numbers in Insights. It computes them from `data/college_town_home_sales.sqlite` with SQL, not from the JSON, and lists its rules at the top.
-- `check_dashboard.py` checks that every field in the JSON equals the SQLite value for the same `listing_id`, blanks included. It then recomputes the dashboard figures, the Q1 to Q10 answers, the Explore key numbers for example filters and the map marker positions from the JSON and compares them with the SQLite results. It prints "OK" or lists the differences.
+- **`build_dashboard_data.py`** rebuilds `data/dashboard_data.json` from the CSV.
+- **`answer_key.py`** prints the answers to Q1 to Q6, Q7 to Q10 for example settings, and the Insights numbers. It computes them with SQL from `data/college_town_home_sales.sqlite`, not from the JSON.
+- **`check_dashboard.py`** does two things, then prints "OK" or lists the differences:
+  - checks every field in the JSON against SQLite;
+  - recomputes every answer from the JSON and compares it with `answer_key.py`.
 
-## Page design
-
-- `assets/site.css` starts with the design tokens: a small named color palette with light and dark values, a type scale and a spacing scale. Every other style, chart color and map marker color comes from these tokens, so a color or size is changed in one place.
-- `assets/report.css` styles Q1 to Q10, Insights and Data and methods; `assets/explore.css` styles Explore the sales.
-- `assets/charts.js` holds what all 14 charts share: value axes that end just past the largest value, value labels on the answer bars, axis titles with units, and tooltips in the site's style.
-- `assets/nav.js` runs the sticky section navigation: on a phone the links open from the "Sections" button, and the section being read is marked.
-- `assets/theme.js` runs the light and dark mode button.
-- `assets/favicon.svg` is the small house icon in the browser tab.
-- While the data loads, the page shows a loading message; if it cannot load, it says so and offers a button to reload. Wherever filters or settings match no sales, a short message says so in place of the chart or table.
-- The footer gives the data citation and links to this repository.
-
-## Tools we used
-
-- **[Source Sans 3](https://fonts.google.com/specimen/Source+Sans+3)** (SIL Open Font License), loaded from Google Fonts: the font for all text.
-- **Claude Code on the web:** the AI coding agent that wrote the code, the scripts and the data file.
-- **The Claude chat assistant:** used to plan the work and to check the agent's numbers.
-- **[Chart.js](https://www.chartjs.org/) 4.4.1** (MIT License), loaded from cdnjs: draws the charts.
-- **[Leaflet](https://leafletjs.com/) 1.9.4** (BSD-2-Clause License), loaded from cdnjs: draws the map.
-- **Map tiles:** the standard [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles (© OpenStreetMap contributors). No API key is needed. In dark mode a CSS filter darkens the tiles; the markers are not filtered.
-- **Python 3 standard library:** runs `scripts/build_dashboard_data.py` and `scripts/check_dashboard.py`, with no extra packages.
-- **SQLite:** `scripts/check_dashboard.py` uses it to recompute every figure from `data/college_town_home_sales.sqlite`, as a second check.
-- **GitHub Pages with GitHub Actions:** `.github/workflows/pages.yml` publishes the site each time `main` is pushed.
+For each pull request, the agent also tested the page in a headless browser on a local copy of the site: page answers against `answer_key.py`, Q7 to Q10 at many settings, filters, layout on phones, and both color modes. Those browser tests ran in the agent's own environment and are not stored in this repository. Each pull request lists their results.
 
 ## Citation
 
