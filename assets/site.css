@@ -13,6 +13,7 @@
   /* Brand colors */
   --c-accent: #2a78d6;          /* answers: highlighted bars, rows, markers */
   --c-accent-strong: #1f63b8;   /* links and filled buttons (text on it passes 4.5:1) */
+  --c-accent-hover: #174f96;    /* filled buttons under the pointer */
   --c-accent-tint: #e3eefb;     /* answer rows in tables */
   --c-highlight: #d9480f;       /* a selected item, such as the chosen city on the map */
   --c-quiet: #b4b3ad;           /* everything that is not the answer */
@@ -43,6 +44,7 @@
     color-scheme: dark;
     --c-accent: #3987e5;
     --c-accent-strong: #3987e5;
+    --c-accent-hover: #64a1ec;
     --c-accent-tint: #1c2c40;
     --c-highlight: #e8590c;
     --c-quiet: #5c5b56;
@@ -70,6 +72,7 @@
   color-scheme: dark;
   --c-accent: #3987e5;
   --c-accent-strong: #3987e5;
+  --c-accent-hover: #64a1ec;
   --c-accent-tint: #1c2c40;
   --c-highlight: #e8590c;
   --c-quiet: #5c5b56;
@@ -113,6 +116,7 @@
   --axis: var(--c-ink-faint);
   --tooltip-bg: var(--c-tooltip);
   --tooltip-text: var(--c-on-tooltip);
+  --tooltip-border: var(--c-tooltip);
   /* map */
   --marker: var(--c-accent);
   --marker-selected: var(--c-highlight);
@@ -122,6 +126,8 @@
   --button-bg: var(--c-surface);
   --button-fill: var(--c-accent-strong);
   --button-fill-text: var(--c-on-accent);
+  --button-fill-hover: var(--c-accent-hover);
+  --control-hover: var(--c-ink-muted);   /* control borders under the pointer */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -200,7 +206,7 @@ p { margin: 0 0 var(--space-3); }
 
 a { color: var(--link); text-underline-offset: 0.15em; }
 a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 code { font-size: 0.9em; overflow-wrap: anywhere; }
 
@@ -333,7 +339,7 @@ main.wrap { padding-top: var(--space-6); padding-bottom: var(--space-7); }
   border-radius: 999px;
   cursor: pointer;
 }
-.theme-toggle:hover { background: var(--surface-sunken); }
+.theme-toggle:hover { background: var(--surface-sunken); border-color: var(--control-hover); }
 .theme-icon { flex: none; }
 
 /* Narrow screens: a "Sections" button opens the links as a panel. */
@@ -353,6 +359,7 @@ main.wrap { padding-top: var(--space-6); padding-bottom: var(--space-7); }
     border-radius: 999px;
     cursor: pointer;
   }
+  .js-nav .nav-toggle:hover { background: var(--surface-sunken); border-color: var(--control-hover); }
   .nav-toggle .nav-current { color: var(--accent); }
   .nav-toggle svg { transition: transform 0.15s; }
   .nav-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
@@ -528,7 +535,29 @@ select, input[type="number"], input[type="text"] {
   border-radius: var(--radius-sm);
 }
 
-select:hover, input[type="number"]:hover, input[type="text"]:hover { border-color: var(--text-secondary); }
+/* Dropdowns draw their own arrow (two gradients, so it follows the theme). */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%),
+    linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%;
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+select option { color: var(--text-primary); background: var(--surface-card); }
+
+/* Number boxes without the browser's spin buttons (the arrow keys still work). */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+select:hover, input[type="number"]:hover, input[type="text"]:hover { border-color: var(--control-hover); }
+select:focus, input[type="number"]:focus, input[type="text"]:focus { border-color: var(--focus); }
 select:disabled, input:disabled { opacity: 0.6; }
 ::placeholder { color: var(--text-secondary); opacity: 0.8; }
 
@@ -547,10 +576,16 @@ select:disabled, input:disabled { opacity: 0.6; }
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-.button:hover { filter: brightness(1.08); }
+.button:hover { background: var(--button-fill-hover); border-color: var(--button-fill-hover); }
 .button-quiet { color: var(--text-primary); background: var(--button-bg); border-color: var(--border); }
-.button-quiet:hover { filter: none; background: var(--surface-sunken); }
-.button:disabled { opacity: 0.5; cursor: default; }
+.button-quiet:hover { background: var(--surface-sunken); border-color: var(--control-hover); }
+.button:disabled, .button:disabled:hover { opacity: 0.5; cursor: default; background: var(--button-fill); border-color: var(--button-fill); }
+.button-quiet:disabled, .button-quiet:disabled:hover { background: var(--button-bg); border-color: var(--border); }
+.button, .theme-toggle, .nav-toggle, .toc a, .sort-button, select, input { transition: background-color 0.12s, border-color 0.12s, color 0.12s; }
+.theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
+
+/* "Show the numbers as a table" and other disclosure links. */
+.table-view summary:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
 .empty {
   margin: 0 0 var(--space-4);

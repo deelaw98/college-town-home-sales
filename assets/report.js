@@ -170,6 +170,9 @@
       empty.hidden = true;
       box.hidden = false;
     }
+    // With nothing to chart, the chart's title is hidden too.
+    var title = $(q + "-chart-title");
+    if (title) title.hidden = !!message;
   }
 
   // A cell or heading with a short form shows the short form on phones only
@@ -214,89 +217,50 @@
   }
 
   // ---------- Charts ----------
+  // Shared helpers (assets/charts.js): axes that end just past the data,
+  // value labels on the answer bars, tooltips in the site style.
   var charts = {};
   var chartsAvailable = false;
+  var SC = window.siteCharts;
+  var axis = function (title, extra) { return SC.axis(title, extra); };
+  function themeTooltips() { if (chartsAvailable) SC.theme(); }
+  function narrowScreen() { return window.innerWidth < 600; }
 
-  // Writes the value at the end of each highlighted bar (the answer), so the
-  // key numbers do not depend on color or on hovering.
-  var answerLabels = {
-    id: "answerLabels",
-    afterDatasetsDraw: function (chart) {
-      // The formatter is kept on the dataset: Chart.js would call a function
-      // placed in its options as a "scriptable" option.
-      var ds = chart.data.datasets[0];
-      if (!ds.format) return;
-      var meta = chart.getDatasetMeta(0);
-      var horizontal = chart.options.indexAxis === "y";
-      var ctx = chart.ctx;
-      ctx.save();
-      ctx.fillStyle = cssVar("--text-primary");
-      ctx.font = "600 12px " + cssVar("--font-body");
-      meta.data.forEach(function (bar, i) {
-        if (!ds.highlight || !ds.highlight[i]) return;
-        var text = ds.format(ds.data[i]);
-        if (horizontal) {
-          var neg = ds.data[i] < 0;
-          ctx.textAlign = neg ? "right" : "left";
-          ctx.textBaseline = "middle";
-          ctx.fillText(text, bar.x + (neg ? -6 : 6), bar.y);
-        } else {
-          ctx.textAlign = "center";
-          ctx.textBaseline = "bottom";
-          ctx.fillText(text, bar.x, bar.y - 4);
-        }
-      });
-      ctx.restore();
-    }
-  };
+  // Tick formats: never a raw number on an axis.
+  var tickNum = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+  function tickPct(v) { return (v < 0 ? "−" : "") + tickNum.format(Math.abs(v)) + "%"; }
+  function tickDays(v) { return intFmt.format(v) + (v === 1 ? " day" : " days"); }
+  function tickCount(v) { return intFmt.format(v); }
+  function tickMoney(v) { return (v < 0 ? "−" : "") + compactMoney.format(Math.abs(v)); }
 
-  // Chart.js tooltips use the theme's tooltip colors (set again on every
-  // theme change, before the charts are redrawn).
-  function themeTooltips() {
-    if (!chartsAvailable) return;
-    Chart.defaults.font.family = cssVar("--font-body");
-    Chart.defaults.color = cssVar("--text-secondary");
-    var t = Chart.defaults.plugins.tooltip;
-    t.backgroundColor = cssVar("--tooltip-bg");
-    t.titleColor = cssVar("--tooltip-text");
-    t.bodyColor = cssVar("--tooltip-text");
-    t.borderColor = cssVar("--border");
-    t.borderWidth = 1;
-  }
-
-  function axis(title, extra) {
-    var a = {
-      title: { display: !!title, text: title, color: cssVar("--text-secondary"), font: { size: 12 } },
-      ticks: { color: cssVar("--text-secondary"), font: { size: 11 } },
-      grid: { color: cssVar("--grid") },
-      border: { color: cssVar("--axis") }
-    };
-    return Object.assign(a, extra || {});
-  }
-
-  // A bar chart whose highlighted bars use the accent color and the rest a
-  // quiet color. spec: labels, values, highlight, format, horizontal,
-  // valueTitle, categoryTitle, tooltip(i), histogram.
+  // A bar chart whose highlighted bars (the answer) use the accent color and
+  // the rest a quiet color. The highlighted bars are labeled with their value.
+  // spec: labels, values, highlight, format (value label), tick (axis format),
+  // horizontal, valueTitle, categoryTitle, tooltip(i), histogram, integer, title.
   function drawBars(q, spec) {
+    if (spec.title) $(q + "-chart-title").textContent = spec.title;
     if (!chartsAvailable) return;
+    SC.theme();
     var box = $(q + "-box");
-    if (spec.horizontal) box.style.height = Math.max(160, spec.labels.length * 28 + 70) + "px";
+    if (spec.horizontal) box.style.height = Math.max(160, spec.labels.length * 28 + 80) + "px";
     var accent = cssVar("--accent"), quiet = cssVar("--quiet");
     var colors = spec.values.map(function (_, i) { return spec.highlight[i] ? accent : quiet; });
-    var valueAxis = axis(spec.valueTitle, { beginAtZero: true });
-    valueAxis.ticks.callback = function (v) { return spec.tick ? spec.tick(v) : v; };
-    valueAxis.ticks.maxTicksLimit = window.innerWidth < 600 ? 5 : 8;
-    valueAxis.ticks.precision = spec.integer ? 0 : undefined;
-    valueAxis.grace = "12%";
-    // Room for the label of a negative bar, which is drawn to its left.
-    var lowest = Math.min.apply(null, spec.values.concat([0]));
-    if (lowest < 0) valueAxis.suggestedMin = lowest * (spec.labelRoom || 2.4);
-    if (spec.max !== undefined) { valueAxis.max = spec.max; valueAxis.grace = 0; }
-    if (spec.min !== undefined) { valueAxis.min = spec.min; delete valueAxis.suggestedMin; }
-    var catAxis = axis(spec.categoryTitle, { grid: { display: false } });
+    var narrow = narrowScreen();
+    var range = SC.valueRange(spec.values, { ticks: narrow ? 4 : (spec.horizontal ? 7 : 6), integer: spec.integer });
+    var valueAxis = SC.applyRange(axis(spec.valueTitle), range, spec.tick || tickCount);
+    // On a phone the city names label a horizontal chart themselves; the
+    // rotated category title would only take width from the bars.
+    var catAxis = axis(spec.horizontal && narrow ? "" : spec.categoryTitle, { grid: { display: false } });
     catAxis.ticks.color = cssVar("--text-primary");
     catAxis.ticks.autoSkip = false;
-    if (!spec.horizontal) { catAxis.ticks.maxRotation = 0; catAxis.ticks.autoSkip = true; }
+    if (!spec.horizontal) { catAxis.ticks.maxRotation = 0; catAxis.ticks.autoSkip = true; catAxis.ticks.autoSkipPadding = 6; }
+    // Room for the value labels: beside a horizontal chart, above a column chart.
+    var labelTexts = spec.format ? spec.values.filter(function (_, i) { return spec.highlight[i]; }).map(spec.format) : [];
+    var room = SC.labelRoom(labelTexts, spec.horizontal);
+    // Tooltip text is built now, while this question's data is in scope (the
+    // callers reuse their variables for the next question).
+    var tipTitles = spec.labels.map(function (l, i) { return spec.tooltipTitle ? spec.tooltipTitle(i) : l; });
+    var tipLines = spec.values.map(function (_, i) { return SC.wrap(spec.tooltip(i)); });
 
     var config = {
       type: "bar",
@@ -304,6 +268,7 @@
         labels: spec.labels,
         datasets: [{
           data: spec.values, highlight: spec.highlight, format: spec.format, backgroundColor: colors,
+          hoverBackgroundColor: colors,
           borderRadius: spec.histogram ? 2 : 4, borderSkipped: "start",
           maxBarThickness: spec.histogram ? undefined : 22,
           categoryPercentage: spec.histogram ? 1 : 0.8,
@@ -313,14 +278,17 @@
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         indexAxis: spec.horizontal ? "y" : "x",
-        layout: { padding: spec.horizontal ? { right: 64, left: 4 } : { top: 18 } },
+        layout: { padding: spec.horizontal ? { right: room, left: 2 } : { top: room, right: 4 } },
         scales: spec.horizontal ? { x: valueAxis, y: catAxis } : { x: catAxis, y: valueAxis },
         plugins: {
           legend: { display: false },
-          tooltip: { callbacks: { label: function (item) { return spec.tooltip(item.dataIndex); } } }
+          tooltip: { callbacks: {
+            title: function (items) { return tipTitles[items[0].dataIndex]; },
+            label: function (item) { return tipLines[item.dataIndex]; }
+          } }
         }
       },
-      plugins: [answerLabels]
+      plugins: [SC.valueLabels]
     };
     if (charts[q]) charts[q].destroy();
     charts[q] = new Chart($(q + "-chart"), config);
@@ -456,8 +424,9 @@
     var order = byValue(q.median_price, true);
     drawBars("q1", {
       horizontal: true, labels: order, values: order.map(function (k) { return q.median_price[k]; }),
-      highlight: order.map(isIn(top)), format: money, tick: compactMoney.format,
-      valueTitle: "Median sale price (US dollars)",
+      highlight: order.map(isIn(top)), format: money, tick: tickMoney,
+      valueTitle: "Median sale price (US dollars)", categoryTitle: "City",
+      title: "Median sale price by city, highest first",
       tooltip: function (i) { return "Median " + money(q.median_price[order[i]]) + " (" + count(q.count[order[i]], "sale", "sales") + ")"; }
     });
     fillTable("q1-table", [{ text: "City" }, { text: "Median sale price", short: "Median price", num: true }, { text: "Sales", num: true }],
@@ -473,8 +442,9 @@
     order = byValue(q.gap, true);
     drawBars("q2", {
       horizontal: true, labels: order, values: order.map(function (k) { return q.gap[k] * 100; }),
-      highlight: order.map(isIn(top)), format: pct1, tick: function (v) { return v + "%"; },
-      valueTitle: "Mean above median (%)",
+      highlight: order.map(isIn(top)), format: pct1, tick: tickPct,
+      valueTitle: "Mean above median (% of the median)", categoryTitle: "City",
+      title: "How far each city's mean sale price is above its median, all rows",
       tooltip: function (i) { var k = order[i]; return "Mean " + money(q.mean_price[k]) + ", median " + money(q.median_price[k]) + ": " + pct1(q.gap[k] * 100); }
     });
     fillTable("q2-table", [{ text: "City" }, { text: "Mean", num: true }, { text: "Median", num: true }, { text: "Gap", num: true }, { text: "Sales", num: true }],
@@ -522,9 +492,11 @@
     var q4ans = q.largest.concat(q.decreases);
     drawBars("q4", {
       horizontal: true, labels: order.map(shortName), values: order.map(function (u) { return q.pct_change[u]; }),
-      highlight: order.map(isIn(q4ans)), format: signedPct1, tick: function (v) { return v + "%"; },
-      valueTitle: "Change in median sale price, 2024 to 2025 (%)",
-      tooltip: function (i) { var u = order[i]; return u + ": " + money(q.median_2024[u]) + " → " + money(q.median_2025[u]) + " (" + signedPct1(q.pct_change[u]) + ")"; }
+      highlight: order.map(isIn(q4ans)), format: signedPct1, tick: tickPct,
+      valueTitle: "Change in median sale price, 2024 to 2025 (%)", categoryTitle: "Campus area",
+      title: "Change in median sale price from 2024 to 2025, by campus area",
+      tooltipTitle: function (i) { return order[i]; },
+      tooltip: function (i) { var u = order[i]; return money(q.median_2024[u]) + " → " + money(q.median_2025[u]) + " (" + signedPct1(q.pct_change[u]) + ")"; }
     });
     fillTable("q4-table", [{ text: "Campus area" }, { text: "2024 median", short: "2024", num: true }, { text: "2025 median", short: "2025", num: true },
       { text: "Change", num: true }, { text: "Sales 2024", short: "Sales '24", num: true }, { text: "Sales 2025", short: "Sales '25", num: true }],
@@ -544,8 +516,11 @@
     var q5ans = q.slowest.concat(q.fastest);
     drawBars("q5", {
       horizontal: true, labels: order.map(shortName), values: order.map(function (u) { return q.median_dom[u]; }),
-      highlight: order.map(isIn(q5ans)), format: days, valueTitle: "Median days on market",
-      tooltip: function (i) { var u = order[i]; return u + ": " + days(q.median_dom[u]) + " (" + count(q.count[u], "sale", "sales") + ")"; }
+      highlight: order.map(isIn(q5ans)), format: days, tick: tickDays,
+      valueTitle: "Median days on market (days)", categoryTitle: "Campus area",
+      title: "Median days on market by campus area, slowest first",
+      tooltipTitle: function (i) { return order[i]; },
+      tooltip: function (i) { var u = order[i]; return days(q.median_dom[u]) + " (" + count(q.count[u], "sale", "sales") + ")"; }
     });
     fillTable("q5-table", [{ text: "Campus area" }, { text: "Median days on market", short: "Median days", num: true }, { text: "Sales used", num: true }],
       order.map(function (u) { return [area(u), days(q.median_dom[u]), intFmt.format(q.count[u])]; }), order.map(isIn(q5ans)));
@@ -561,9 +536,11 @@
     var q6ans = q.highest.concat(q.lowest);
     drawBars("q6", {
       horizontal: true, labels: order.map(shortName), values: order.map(function (u) { return q.tax_rate[u] * 100; }),
-      highlight: order.map(isIn(q6ans)), format: pct2, tick: function (v) { return v + "%"; },
-      valueTitle: "Total tax ÷ total sale price (%)",
-      tooltip: function (i) { var u = order[i]; return u + ": " + pct2(q.tax_rate[u] * 100) + " (" + count(q.count_used[u], "sale", "sales") + ")"; }
+      highlight: order.map(isIn(q6ans)), format: pct2, tick: tickPct,
+      valueTitle: "Total tax ÷ total sale price (%)", categoryTitle: "Campus area",
+      title: "Yearly property tax as a share of sale price, by campus area",
+      tooltipTitle: function (i) { return order[i]; },
+      tooltip: function (i) { var u = order[i]; return pct2(q.tax_rate[u] * 100) + " (" + count(q.count_used[u], "sale", "sales") + ")"; }
     });
     fillTable("q6-table", [{ text: "Campus area" }, { text: "Tax ÷ price", num: true }, { text: "Sales used", num: true }, { text: "Left out", num: true }],
       order.map(function (u) { return [area(u), pct2(q.tax_rate[u] * 100), intFmt.format(q.count_used[u]), intFmt.format(q.count_left_out[u])]; }),
@@ -573,6 +550,7 @@
   // Q3: a slope chart, rank with all rows (left) against rank with the price scope (right).
   function drawSlope(q, changed) {
     if (!chartsAvailable) return;
+    SC.theme();
     var cities = sortedKeys(q.rank_all_rows);
     var n = cities.length;
     $("q3-box").style.height = (n * 26 + 90) + "px";
@@ -584,7 +562,8 @@
     };
     var narrow = window.innerWidth < 600;
     var yAxis = function (position, key) {
-      var a = axis("", { type: "linear", position: position, reverse: true, min: 1, max: n, offset: false });
+      var a = axis(position === "left" ? "Rank with all rows (1 = highest mean)" : "Rank and city with the price scope",
+        { type: "linear", position: position, reverse: true, min: 1, max: n, offset: false });
       a.ticks.stepSize = 1;
       a.ticks.autoSkip = false;
       a.ticks.color = cssVar("--text-primary");
@@ -614,7 +593,7 @@
         layout: { padding: { top: 8, bottom: 8 } },
         interaction: { mode: "nearest", intersect: true },
         scales: {
-          x: axis("", { offset: false, grid: { color: cssVar("--grid") } }),
+          x: axis("Sales used for the mean sale price", { offset: false, grid: { color: cssVar("--grid") } }),
           // Chart.js gives each side axis at most a quarter of the width when
           // there are two, so on a phone only the right-hand names are shown.
           y: Object.assign(yAxis("left", "rank_all_rows"), { display: !narrow }),
@@ -626,8 +605,8 @@
             title: function (items) { return items[0].dataset.label; },
             label: function (item) {
               var c = item.dataset.label;
-              return ordinal(q.rank_all_rows[c]) + " with all rows (" + money(q.mean_all_rows[c]) + "), " +
-                ordinal(q.rank_price_scope[c]) + " with the price scope (" + money(q.mean_price_scope[c]) + ")";
+              return [ordinal(q.rank_all_rows[c]) + " with all rows (" + money(q.mean_all_rows[c]) + ")",
+                ordinal(q.rank_price_scope[c]) + " with the price scope (" + money(q.mean_price_scope[c]) + ")"];
             }
           } }
         }
@@ -711,8 +690,9 @@
       (r.count[low[0]] < 10 ? " Few sales back this median, so treat it with care." : ""));
     drawBars("q7", {
       horizontal: true, labels: order, values: order.map(function (k) { return r.median_price[k]; }),
-      highlight: order.map(isIn(low)), format: money, tick: compactMoney.format,
-      valueTitle: "Median sale price (US dollars)",
+      highlight: order.map(isIn(low)), format: money, tick: tickMoney,
+      valueTitle: "Median sale price (US dollars)", categoryTitle: "City",
+      title: "Median sale price of homes with exactly " + count(beds, "bedroom", "bedrooms") + ", by city, lowest first",
       tooltip: function (i) { return "Median " + money(r.median_price[order[i]]) + " (" + count(r.count[order[i]], "sale", "sales") + ")"; }
     });
     fillTable("q7-table", [{ text: "City" }, { text: "Median sale price", short: "Median price", num: true }, { text: "Sales", num: true }],
@@ -749,7 +729,9 @@
       "Based on " + count(used, "sale", "sales") + " in " + count(order.length, "city", "cities") + "." + (note ? " " + note : ""));
     drawBars("q8", {
       horizontal: true, labels: order, values: order.map(function (k) { return r.median_dom[k]; }),
-      highlight: order.map(isIn(sh)), format: days, valueTitle: "Median days on market",
+      highlight: order.map(isIn(sh)), format: days, tick: tickDays,
+      valueTitle: "Median days on market (days)", categoryTitle: "City",
+      title: "Median days on market by city for sales from " + money(r.range[0]) + " to " + money(r.range[1]) + ", shortest first",
       tooltip: function (i) { return days(r.median_dom[order[i]]) + " (" + count(r.count[order[i]], "sale", "sales") + ")"; }
     });
     fillTable("q8-table", headers, order.map(function (k) { return [k, days(r.median_dom[k]), intFmt.format(r.count[k])]; }), order.map(isIn(sh)));
@@ -776,8 +758,10 @@
         labels: keys.map(function (k) { return MONTHS[Number(k) - 1].slice(0, 3); }),
         values: keys.map(function (k) { return r.sales_per_month[k]; }),
         highlight: keys.map(isIn(r.busiest_month)), format: function (v) { return intFmt.format(v); },
-        integer: true, valueTitle: "Sales", categoryTitle: "Month the sale closed",
-        tooltip: function (i) { return MONTHS[i] + " " + year + ": " + count(r.sales_per_month[keys[i]], "sale", "sales"); }
+        integer: true, tick: tickCount, valueTitle: "Sales (count)", categoryTitle: "Month the sale closed",
+        title: "Sales per month in " + city + ", " + year,
+        tooltipTitle: function (i) { return MONTHS[i] + " " + year; },
+        tooltip: function (i) { return count(r.sales_per_month[keys[i]], "sale", "sales"); }
       });
     }
     fillTable("q9-table", [{ text: "Month" }, { text: "Sales", num: true }],
@@ -815,11 +799,18 @@
     r.miles.forEach(function (m) { bins[Math.min(Math.floor(m), maxBin)]++; });
     var medBin = Math.min(Math.floor(r.median_miles), maxBin);
     var labels = bins.map(function (_, k) { return k + "–" + (k + 1); });
+    // The chart stops at the last bin with a sale, so the bars use the full
+    // width; the table below lists every bin.
+    var lastBin = 0;
+    bins.forEach(function (n, k) { if (n > 0) lastBin = k; });
+    var shown = bins.slice(0, lastBin + 1);
     drawBars("q10", {
-      histogram: true, labels: labels, values: bins, highlight: bins.map(function (_, k) { return k === medBin; }),
+      histogram: true, labels: labels.slice(0, lastBin + 1), values: shown, highlight: shown.map(function (_, k) { return k === medBin; }),
       format: function () { return "median " + oneDecFixed.format(r.median_miles) + " mi"; },
-      integer: true, valueTitle: "Sales", categoryTitle: "Miles to campus (1-mile bins)",
-      tooltip: function (k) { return labels[k] + " miles: " + count(bins[k], "sale", "sales") + (k === medBin ? " (holds the median)" : ""); }
+      integer: true, tick: tickCount, valueTitle: "Sales (count)", categoryTitle: "Miles to campus (1-mile bins)",
+      title: "Distance to campus of the " + count(r.count, "matching sale", "matching sales") + " near " + uni,
+      tooltipTitle: function (k) { return labels[k] + " miles"; },
+      tooltip: function (k) { return count(bins[k], "sale", "sales") + (k === medBin ? " (holds the median)" : ""); }
     });
     fillTable("q10-table", bandHeaders, bins.map(function (n, k) { return [labels[k] + " miles", intFmt.format(n)]; }),
       bins.map(function (_, k) { return k === medBin; }));
@@ -1009,20 +1000,13 @@
       ") and " + order[1] + " (" + signedMoney(change[order[1]]) + ")";
     // The chart shows only the cities whose mean changes; the table lists all.
     var moved = order.filter(function (k) { return change[k] !== 0; });
-    var lowestChange = change[moved[0]], highestChange = Math.max(0, change[moved[moved.length - 1]]);
-    var narrow = window.innerWidth < 600;
     $("p1-chart-note").textContent = intFmt.format(order.length - moved.length) + " of " + intFmt.format(order.length) +
-      " cities have the same mean with and without the price rule. They are left out of the chart and listed in the table." +
-      (narrow ? " On a small screen the values are in the title, the tooltips and the table." : "");
+      " cities have the same mean with and without the price rule. They are left out of the chart and listed in the table.";
     drawBars("p1", {
       horizontal: true, labels: moved, values: moved.map(function (k) { return change[k]; }),
-      // On a phone there is no room for value labels beside the bars.
-      highlight: moved.map(function (k, i) { return i < 2; }), format: narrow ? undefined : signedMoney,
-      // Room on the left for the labels of the two highlighted bars.
-      min: Math.floor(lowestChange * (narrow ? 1.1 : 1.5) / 10000) * 10000,
-      max: Math.ceil(highestChange * 1.2 / 10000) * 10000,
-      tick: function (v) { return v === 0 ? "$0" : (v < 0 ? "−$" : "$") + intFmt.format(Math.abs(v) / 1000) + "K"; },
-      valueTitle: "Change in mean sale price (US dollars)",
+      highlight: moved.map(function (k, i) { return i < 2; }), format: signedMoney,
+      tick: tickMoney,
+      valueTitle: "Change in mean sale price (US dollars)", categoryTitle: "City",
       tooltip: function (i) {
         var k = moved[i];
         return money(n.mean_by_city[k][0]) + " → " + money(n.mean_by_city[k][1]) + " (" + signedMoney(change[k]) + ")";
